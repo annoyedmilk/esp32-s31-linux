@@ -29,9 +29,26 @@ watch_cli()
 	while [ -s $sup ] && kill -0 "$(cat $sup)" 2>/dev/null; do
 		if ! { [ -s $cli ] && kill -0 "$(cat $cli)" 2>/dev/null; }; then
 			wpa_cli -B -i $IFACE -a /usr/sbin/wpa-dhcp-action -P $cli
+			# wpa_cli -B returns before it has attached to
+			# wpa_supplicant: give it a moment, or the status
+			# check below reads nothing and the already-up link
+			# never gets DHCP.
+			sleep 1
 			wpa_cli -i $IFACE status 2>/dev/null |
 				grep -q '^wpa_state=COMPLETED' &&
 				/usr/sbin/wpa-dhcp-action $IFACE CONNECTED
+		else
+			# wpa_cli is running but may have missed the CONNECTED
+			# event (it started after the link was already up).
+			# If we are connected yet have no IPv4 address,
+			# trigger DHCP now; re-checked every loop so a missed
+			# event is caught within seconds, not never.
+			if wpa_cli -i $IFACE status 2>/dev/null |
+				grep -q '^wpa_state=COMPLETED'; then
+				ip addr show dev $IFACE 2>/dev/null |
+					grep -q 'inet ' ||
+					/usr/sbin/wpa-dhcp-action $IFACE CONNECTED
+			fi
 		fi
 		sleep 5
 	done
