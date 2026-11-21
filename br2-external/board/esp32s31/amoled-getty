@@ -1,8 +1,10 @@
 #!/bin/sh
 # SPDX-License-Identifier: MIT
-# PID 1 starts this through inittab. Clear BEFORE getty prints its prompt.
+# PID 1 starts this through inittab. Clear the boot log, push the shell
+# prompt down 3 lines so it clears the panel's rounded top corners
+# (40 px safe inset); the console itself stays full-screen.
 printf '\033[0m\033[2J\033[H\033[3J' > /dev/tty0
-# Push the login banner down 3 lines so it clears the panel's rounded
-# top corners (40 px safe inset); the console itself stays full-screen.
 printf '\n\n\n' > /dev/tty0
-exec /sbin/getty -L tty0 115200 vt100
+# Auto-login root: the console is a real shell, not a login prompt.
+# /root/.profile sets PS1 and clears again for a clean prompt.
+exec /bin/login -f root
