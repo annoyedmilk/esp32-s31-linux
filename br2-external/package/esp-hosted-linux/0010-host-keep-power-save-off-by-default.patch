@@ -13,12 +13,12 @@ Upstream: not sent
 ---
 --- a/host/esp_cfg80211.c
 +++ b/host/esp_cfg80211.c
-@@ -2872,6 +2872,8 @@
- 	/* set caps */
+@@ -3137,6 +3137,8 @@ int esp_add_wiphy(struct esp_adapter *adapter)
+ 	/* Advertise supported cfg80211 capabilities. */
  	wiphy->flags |= WIPHY_FLAG_AP_PROBE_RESP_OFFLOAD;
  	wiphy->flags |= WIPHY_FLAG_REPORTS_OBSS;
 +	/* The firmware starts with power save off: report it so. */
 +	wiphy->flags &= ~WIPHY_FLAG_PS_ON_BY_DEFAULT;
- 	//wiphy->features |= NL80211_CMD_PROBE_CLIENT;
  	wiphy->features |= NL80211_FEATURE_SK_TX_STATUS;
- 
+ 	/* Optional immutable identity arrives in the firmware boot event. */
+ 	{

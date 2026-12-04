@@ -9,13 +9,13 @@ Upstream: not sent
 ---
 --- a/host/esp_debugfs.c
 +++ b/host/esp_debugfs.c
-@@ -199,6 +199,9 @@
- {
- 	struct esp32_debugfs *debugfs = &drv_debugfs;
+@@ -70,6 +70,9 @@ static const struct file_operations compat_version_ops = {
  
+ int debugfs_init(void)
+ {
 +	if (!IS_ENABLED(CONFIG_DEBUG_FS))
 +		return 0;
 +
- 	debugfs->debugfs_dir = debugfs_create_dir(DEBUGFS_DIR_NAME, NULL);
- 	if (IS_ERR_OR_NULL(debugfs->debugfs_dir)) {
- 		esp_warn("Failed to create debugfs %s directory\n", DEBUGFS_DIR_NAME);
+ 	debugfs_dir = debugfs_create_dir("esp32", NULL);
+ 	if (IS_ERR_OR_NULL(debugfs_dir)) {
+ 		debugfs_dir = NULL;

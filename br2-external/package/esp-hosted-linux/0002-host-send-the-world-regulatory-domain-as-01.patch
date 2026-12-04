@@ -8,33 +8,29 @@ Upstream: not sent
 ---
 --- a/host/esp_cfg80211.c
 +++ b/host/esp_cfg80211.c
-@@ -2703,6 +2703,7 @@
+@@ -2931,6 +2931,7 @@ static void esp_reg_notifier(struct wiphy *wiphy,
  	struct esp_device *esp_dev;
  	struct esp_adapter *adapter;
- 	struct esp_wifi_device *priv;
+ 	unsigned long flags;
 +	const char *alpha2;
- 	int ret;
+ 	bool changed;
  
  	if (!wiphy || !request)
-@@ -2733,15 +2734,18 @@
+@@ -2950,12 +2951,15 @@ static void esp_reg_notifier(struct wiphy *wiphy,
+ 	default:
  		return;
  	}
- 
 +	/* cfg80211 names the world domain "00", ESP-IDF names it "01". */
 +	alpha2 = memcmp(request->alpha2, "00", 2) ? request->alpha2 : "01";
 +
- 	/* Do not pre-commit alpha2. Identical callbacks are suppressed only
- 	 * after firmware has acknowledged the country-code update. */
--	if (!memcmp(request->alpha2, priv->country_code, 2))
-+	if (!memcmp(alpha2, priv->country_code, 2))
- 		return;
- 
--	ret = cmd_set_reg_domain(priv, request->alpha2);
-+	ret = cmd_set_reg_domain(priv, alpha2);
- 	if (ret)
- 		esp_err("Regulatory domain %c%c apply failed: %d\n",
--			request->alpha2[0], request->alpha2[1], ret);
-+			alpha2[0], alpha2[1], ret);
- }
- 
- int esp_add_wiphy(struct esp_adapter *adapter)
+ 	/* Copy request fields before returning; firmware commands can sleep. */
+ 	spin_lock_irqsave(&adapter->reg_lock, flags);
+ 	changed = !adapter->reg_policy_valid ||
+-		  memcmp(adapter->reg_alpha2, request->alpha2, 2);
++		  memcmp(adapter->reg_alpha2, alpha2, 2);
+ 	if (changed) {
+-		memcpy(adapter->reg_alpha2, request->alpha2, 2);
++		memcpy(adapter->reg_alpha2, alpha2, 2);
+ 		adapter->reg_policy_valid = true;
+ 		adapter->reg_policy_generation++;
+ 		adapter->reg_replay_required = true;

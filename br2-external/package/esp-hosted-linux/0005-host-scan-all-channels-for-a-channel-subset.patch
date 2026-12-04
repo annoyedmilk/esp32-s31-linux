@@ -8,7 +8,7 @@ Upstream: not sent
 ---
 --- a/host/esp_cmd.c
 +++ b/host/esp_cmd.c
-@@ -3367,9 +3367,6 @@
+@@ -3496,9 +3496,6 @@ int cmd_scan_request(struct esp_wifi_device *priv, struct cfg80211_scan_request
  	struct command_node *cmd_node = NULL;
  	struct scan_request *scan_req;
  	int ret;
@@ -18,12 +18,10 @@ Upstream: not sent
  
  	if (!priv || !priv->adapter || !request) {
  		esp_err("Invalid argument\n");
-@@ -3385,27 +3382,6 @@
- 	if (request->ie && request->ie_len) {
- 		esp_err("Scan IEs not supported\n");
+@@ -3521,27 +3518,6 @@ int cmd_scan_request(struct esp_wifi_device *priv, struct cfg80211_scan_request
  		return -EOPNOTSUPP;
--	}
--
+ 	}
+ 
 -	if (request->n_channels > 1) {
 -		if (priv->adapter->wiphy) {
 -			for (band = 0; band < NUM_NL80211_BANDS; band++) {
@@ -43,10 +41,12 @@ Upstream: not sent
 -				request->n_channels, scan_eligible_channels);
 -			return -EOPNOTSUPP;
 -		}
- 	}
- 
+-	}
+-
  	if (test_bit(ESP_CLEANUP_IN_PROGRESS, &priv->adapter->state_flags)) {
-@@ -3440,6 +3416,10 @@
+ 		esp_err("%u cleanup in progress, return", __LINE__);
+ 		return -EBUSY;
+@@ -3576,6 +3552,10 @@ int cmd_scan_request(struct esp_wifi_device *priv, struct cfg80211_scan_request
  	memcpy(scan_req->bssid, request->bssid, MAC_ADDR_LEN);
  #endif
  

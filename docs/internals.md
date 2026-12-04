@@ -484,6 +484,9 @@ the libraries of ESP-IDF. The kernel has the ESP-Hosted host driver
 extension (`br2-external/linux/`) copies it from the submodule into
 `drivers/net/wireless/espressif/esp_hosted`, next to the shared-memory
 transport (`linux/drivers/net/wireless/espressif/esp_hosted/esp_shm.c`).
+A host patch adds this transport to the transport table of the driver
+(`br2-external/package/esp-hosted-linux/0011-*`), and the transport binds
+one adapter when the platform device of the device tree probes.
 The firmware runs the 802.11 MAC. `wpa_supplicant` and `hostapd` on Linux
 run the authentication and the key handshakes. ESP-Hosted has no
 transport for a host on the same chip, so the two sides use the frames of
@@ -523,9 +526,10 @@ the USB transport in shared SRAM. The layout is in
   frames came one at a time. With the batch, it gave about 2 Mbit/s more RX
   on the module alone and less idle time (v1.0.0); it is not taken.
 - A restart of the firmware also restarts Linux. Thus when the host driver
-  opens or closes the data path, the firmware only sends its boot event
-  again. Over USB, close restarts the firmware. Here the firmware keeps its
-  Wi-Fi state. The fatal error paths of the firmware still call
+  asks for a firmware reset (`reset_target`) or a transport recovery, the
+  transport only asks the firmware for its boot event again, and the new
+  boot event completes the reset. Over USB, a reset restarts the firmware.
+  Here the firmware keeps its Wi-Fi state. The fatal error paths of the firmware still call
   `esp_restart()`, which restarts the full chip.
 - When Wi-Fi stops, the firmware drops the events that are still in its
   event loop. The host waited 5 s for such a disconnect event and then asked
@@ -571,7 +575,11 @@ the USB transport in shared SRAM. The layout is in
   stops (`auth timeout`). The second try connects. After `reboot`,
   `wpa_supplicant` sends a deauthentication, and the first try connects.
   Thus the access point probably keeps the protected association of the
-  board until its SA Query fails.
+  board until its SA Query fails. ESP-Hosted 1.0.6.0.30 (`341353f`) keeps
+  an SAE Confirm of the access point that arrives before the Confirm of
+  the host; before, the firmware dropped it, and the attempt ended with an
+  authentication timeout. The host computes SAE slowly here, so this can
+  be the same failure. It is not tested yet.
 - The access point works with WPA2. WPA3 (SAE) and protected management
   frames on the access point do not work correctly yet. ESP-Hosted
   1.0.6.0.23 (`5dfbbc8`) fixes a part: the SoftAP encrypts its robust

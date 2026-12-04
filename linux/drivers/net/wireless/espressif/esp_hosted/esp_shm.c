@@ -19,6 +19,8 @@
 #include "esp_if.h"
 #include "esp_api.h"
 #include "esp_utils.h"
+#include "esp_transport_backend.h"
+#include "esp_transport_tx.h"
 #include "esp32s31-hosted-shm.h"
 #include "esp_shm_flash.h"
 
@@ -49,6 +51,7 @@ struct esp_shm_context {
 	struct device *dev;
 	void __iomem *shm;
 	void __iomem *doorbell;
+	int irq;
 	struct sk_buff_head tx_queue;
 	struct work_struct tx_work;
 	spinlock_t tx_lock;		/* running, tx_quiesced, tx_paused, tx_queue */
@@ -58,10 +61,13 @@ struct esp_shm_context {
 	bool tx_paused;
 };
 
-static struct esp_adapter *s_adapter;
+static const struct esp_if_ops esp_shm_if_ops;
 
-/* Each transport defines it.  This one never sleeps, as on USB. */
-volatile u8 host_sleep;
+/* The context of the adapter, if this transport is still bound to it. */
+static struct esp_shm_context *esp_shm_context(struct esp_adapter *adapter)
+{
+	return esp_transport_context(adapter, ESP_IF_TYPE_USB, &esp_shm_if_ops);
+}
 
 static u32 shm_read32(struct esp_shm_context *ctx, u32 off)
 {
@@ -260,7 +266,7 @@ static void esp_shm_rx_done(struct esp_shm_context *ctx, u32 tail)
 
 static struct sk_buff *esp_shm_read(struct esp_adapter *adapter)
 {
-	struct esp_shm_context *ctx = adapter ? adapter->if_context : NULL;
+	struct esp_shm_context *ctx = esp_shm_context(adapter);
 	struct sk_buff *skb = NULL;
 	u32 head, tail, len;
 
@@ -312,7 +318,7 @@ static int esp_shm_queue(struct esp_shm_context *ctx, struct sk_buff *skb)
 
 static int esp_shm_write(struct esp_adapter *adapter, struct sk_buff *skb)
 {
-	struct esp_shm_context *ctx = adapter ? adapter->if_context : NULL;
+	struct esp_shm_context *ctx = esp_shm_context(adapter);
 	int ret = 0;
 
 	if (!skb)
@@ -343,7 +349,7 @@ static void esp_shm_set_tx_quiesced(struct esp_shm_context *ctx, bool quiesced)
 /* A "firmware reset" is a new boot event: drop the old session's frames. */
 static int esp_shm_quiesce_for_fw_reset(struct esp_adapter *adapter)
 {
-	struct esp_shm_context *ctx = adapter ? adapter->if_context : NULL;
+	struct esp_shm_context *ctx = esp_shm_context(adapter);
 
 	if (!ctx)
 		return -ENODEV;
@@ -355,7 +361,7 @@ static int esp_shm_quiesce_for_fw_reset(struct esp_adapter *adapter)
 
 static int esp_shm_reinit_after_fw_reset(struct esp_adapter *adapter)
 {
-	struct esp_shm_context *ctx = adapter ? adapter->if_context : NULL;
+	struct esp_shm_context *ctx = esp_shm_context(adapter);
 
 	if (!ctx || !ctx->running)
 		return -ENODEV;
@@ -366,7 +372,7 @@ static int esp_shm_reinit_after_fw_reset(struct esp_adapter *adapter)
 
 static int esp_shm_recover_transport(struct esp_adapter *adapter)
 {
-	struct esp_shm_context *ctx = adapter ? adapter->if_context : NULL;
+	struct esp_shm_context *ctx = esp_shm_context(adapter);
 
 	if (!ctx || !ctx->running)
 		return -ENODEV;
@@ -375,26 +381,108 @@ static int esp_shm_recover_transport(struct esp_adapter *adapter)
 	return 0;
 }
 
-static struct esp_if_ops esp_shm_if_ops = {
+/*
+ * The firmware cannot restart without Linux: hart 0 and hart 1 share the
+ * chip.  A "reset" asks for a new boot event, which the core takes as the
+ * new incarnation, as the READY replay of USB.
+ */
+static int esp_shm_reset_target(struct esp_adapter *adapter, u32 attempt_id)
+{
+	struct esp_shm_context *ctx = esp_shm_context(adapter);
+	unsigned long flags;
+
+	if (!ctx || !READ_ONCE(ctx->running) ||
+	    test_bit(ESP_TRANSPORT_REMOVING, &adapter->state_flags) ||
+	    test_bit(ESP_DRIVER_UNLOADING, &adapter->state_flags))
+		return -ENODEV;
+	spin_lock_irqsave(&adapter->fw_recovery_lock, flags);
+	if (!esp_reset_attempt_current_locked(adapter, attempt_id)) {
+		spin_unlock_irqrestore(&adapter->fw_recovery_lock, flags);
+		return -EAGAIN;
+	}
+	spin_unlock_irqrestore(&adapter->fw_recovery_lock, flags);
+	esp_shm_request_ready_replay(ctx);
+	esp_complete_reset_attempt(adapter, attempt_id, 0);
+	return 0;
+}
+
+/* An HCI or RCP stream closed: drop its frames that wait for ring space. */
+static void esp_shm_flush_if_traffic(struct esp_adapter *adapter, u8 if_type)
+{
+	struct esp_shm_context *ctx = esp_shm_context(adapter);
+	struct sk_buff_head discard;
+
+	if (!ctx)
+		return;
+	skb_queue_head_init(&discard);
+	scoped_guard(spinlock_bh, &ctx->tx_lock) {
+		esp_queue_extract_if(&ctx->tx_queue, &discard, if_type, NULL, NULL);
+		if (skb_queue_len(&ctx->tx_queue) <= ESP_SHM_TX_RESUME)
+			esp_shm_tx_flow(ctx, false);
+	}
+	/* RCP destructors wake userspace: run them without the lock. */
+	skb_queue_purge(&discard);
+}
+
+static const struct esp_if_ops esp_shm_if_ops = {
+	.name = "esp32s31-shm",
+	.chipset_mask = BIT_ULL(ESP_FIRMWARE_CHIP_ESP32S31),
+	/* The firmware uses the frames and capabilities of its USB transport. */
+	.wlan_cap = ESP_WLAN_USB_SUPPORT,
+	/* The BOOT event gives the real size: the space for one frame. */
+	.tx_aggregate_max = ESP_USB_TX_AGGR_SIZE_MAX,
+	.tx_aggregate_align = ESP_TX_AGGR_SIZE_ALIGN,
+	.reset_target = esp_shm_reset_target,
 	.read = esp_shm_read,
 	.write = esp_shm_write,
 	.alloc_skb = esp_shm_alloc_skb,
 	.quiesce_for_fw_reset = esp_shm_quiesce_for_fw_reset,
 	.reinit_after_fw_reset = esp_shm_reinit_after_fw_reset,
 	.recover_transport = esp_shm_recover_transport,
+	.flush_if_traffic = esp_shm_flush_if_traffic,
 };
+
+/* Stop the datapath: no frame goes to or comes from the rings after this. */
+static void esp_shm_quiesce(struct esp_shm_context *ctx)
+{
+	scoped_guard(spinlock_bh, &ctx->tx_lock) {
+		ctx->tx_quiesced = true;
+		ctx->running = false;
+	}
+	cancel_work_sync(&ctx->tx_work);
+	esp_shm_tx_purge(ctx);
+}
+
+/* Probe rollback and remove: the same order as the USB transport. */
+static void esp_shm_release(struct esp_shm_context *ctx)
+{
+	struct esp_adapter *adapter = ctx->adapter;
+	bool published = adapter && READ_ONCE(adapter->if_context) == ctx;
+
+	if (published) {
+		esp_mark_transport_removing(adapter);
+		esp_stop_adapter_control_work(adapter);
+	}
+	/* The handler uses the adapter and the mailbox: free the IRQ first. */
+	if (ctx->irq > 0)
+		devm_free_irq(ctx->dev, ctx->irq, ctx);
+	esp_shm_flash_remove(ctx->flash);
+	ctx->flash = NULL;
+	esp_shm_quiesce(ctx);
+	if (published) {
+		esp_drain_adapter_work(adapter);
+		esp_remove_card(adapter, false);
+	}
+	esp_free_binding_adapter(adapter);
+	ctx->adapter = NULL;
+}
 
 static int esp_shm_probe(struct platform_device *pdev)
 {
-	struct esp_adapter *adapter = s_adapter;
 	struct device *dev = &pdev->dev;
+	struct esp_adapter *adapter;
 	struct esp_shm_context *ctx;
 	int irq, ret;
-
-	if (!adapter)
-		return -ENODEV;
-	if (adapter->if_context)
-		return -EBUSY;
 
 	ctx = devm_kzalloc(dev, sizeof(*ctx), GFP_KERNEL);
 	if (!ctx)
@@ -416,67 +504,66 @@ static int esp_shm_probe(struct platform_device *pdev)
 		return -ENODEV;
 	}
 
-	ctx->adapter = adapter;
 	ctx->dev = dev;
 	skb_queue_head_init(&ctx->tx_queue);
 	spin_lock_init(&ctx->tx_lock);
 	INIT_WORK(&ctx->tx_work, esp_shm_tx_work);
 
-	/* Enabled after the adapter is set up, so a failure needs no undo. */
+	/* The wire protocol is the one of USB; one chip, so no serial number. */
+	adapter = esp_alloc_binding_adapter(ESP_IF_TYPE_USB, dev_name(dev), NULL);
+	if (!adapter)
+		return -ENOMEM;
+	ctx->adapter = adapter;
+	if (adapter->if_context) {
+		ret = -EBUSY;
+		goto fail;
+	}
+
+	/* Enabled after the transport is published. */
 	ret = devm_request_irq(dev, irq, esp_shm_irq, IRQF_NO_AUTOEN,
 			       dev_name(dev), ctx);
 	if (ret)
-		return ret;
+		goto fail;
+	ctx->irq = irq;
 
-	adapter->if_context = ctx;
-	adapter->if_ops = &esp_shm_if_ops;
-	adapter->if_type = ESP_IF_TYPE_USB;
+	esp_publish_transport(adapter, ESP_IF_TYPE_USB, &esp_shm_if_ops, ctx);
 	adapter->dev = dev;
-	esp_reset_boot_recovery_for_binding(adapter, true);
+	ret = esp_register_device_identity(adapter);
+	if (ret) {
+		dev_err(dev, "cannot publish the Hosted sysfs identity: %d\n", ret);
+		goto fail;
+	}
 	clear_bit(ESP_TRANSPORT_REMOVING, &adapter->state_flags);
 	clear_bit(ESP_CLEANUP_IN_PROGRESS, &adapter->state_flags);
 	atomic_set(&adapter->state, ESP_CONTEXT_RX_READY);
-	ctx->running = true;
+	scoped_guard(spinlock_bh, &ctx->tx_lock)
+		ctx->running = true;
 	platform_set_drvdata(pdev, ctx);
 	enable_irq(irq);
 
 	/* The boot event is in the ring; else the watchdog asks for one. */
 	esp_process_new_packet_intr(adapter);
 	ctx->flash = esp_shm_flash_probe(dev, ctx->shm, ctx->doorbell);
-	schedule_delayed_work(&adapter->fw_recovery_work,
-			      msecs_to_jiffies(ESP_FW_RECOVERY_WATCHDOG_MS));
+	esp_arm_fw_recovery_work(adapter, ESP_FW_RECOVERY_WATCHDOG_MS, false);
 	dev_info(dev, "ESP32-S31 shared-memory transport bound\n");
+	esp_binding_probe_complete(adapter);
 	return 0;
+
+fail:
+	platform_set_drvdata(pdev, NULL);
+	esp_shm_release(ctx);
+	return ret;
 }
 
 static void esp_shm_remove(struct platform_device *pdev)
 {
 	struct esp_shm_context *ctx = platform_get_drvdata(pdev);
-	struct esp_adapter *adapter = ctx->adapter;
 
-	set_bit(ESP_TRANSPORT_REMOVING, &adapter->state_flags);
-	set_bit(ESP_CLEANUP_IN_PROGRESS, &adapter->state_flags);
-	clear_bit(ESP_INIT_DONE, &adapter->state_flags);
-	atomic_set(&adapter->state, ESP_CONTEXT_DISABLED);
-	cancel_delayed_work_sync(&adapter->fw_recovery_work);
-	if (adapter->events_wq)
-		cancel_work_sync(&adapter->events_work);
-	skb_queue_purge(&adapter->events_skb_q);
-	if (adapter->if_rx_workqueue)
-		cancel_work_sync(&adapter->if_rx_work);
-	esp_remove_card(adapter, false);
-	/* The handler uses the adapter and the mailbox: free the IRQ first. */
-	devm_free_irq(&pdev->dev, platform_get_irq(pdev, 0), ctx);
-	esp_shm_flash_remove(ctx->flash);
-
-	scoped_guard(spinlock_bh, &ctx->tx_lock) {
-		ctx->tx_quiesced = true;
-		ctx->running = false;
-	}
-	cancel_work_sync(&ctx->tx_work);
-	esp_shm_tx_purge(ctx);
-	adapter->if_context = NULL;
-	adapter->dev = NULL;
+	platform_set_drvdata(pdev, NULL);
+	if (!ctx)
+		return;
+	esp_prepare_adapter_for_remove(ctx->adapter);
+	esp_shm_release(ctx);
 }
 
 static const struct of_device_id esp_shm_of_match[] = {
@@ -496,61 +583,13 @@ static struct platform_driver esp_shm_driver = {
 	},
 };
 
-/* A firmware restart restarts Linux: open and close ask for a boot event. */
-int generate_slave_intr(void *context, u8 data)
+int esp_shm_init_interface_layer(u32 speed)
 {
-	struct esp_shm_context *ctx = context;
-
-	if (!ctx)
-		return -ENODEV;
-	if (data & (BIT(ESP_OPEN_DATA_PATH) | BIT(ESP_CLOSE_DATA_PATH)))
-		esp_shm_request_ready_replay(ctx);
-	return 0;
+	(void)speed;
+	return platform_driver_register(&esp_shm_driver);
 }
 
-int esp_init_interface_layer(struct esp_adapter *adapter, u32 speed)
-{
-	int ret;
-
-	if (!adapter)
-		return -EINVAL;
-
-	s_adapter = adapter;
-	adapter->if_type = ESP_IF_TYPE_USB;
-	adapter->if_ops = &esp_shm_if_ops;
-	ret = platform_driver_register(&esp_shm_driver);
-	if (ret) {
-		adapter->if_ops = NULL;
-		s_adapter = NULL;
-	}
-	return ret;
-}
-
-void esp_deinit_interface_layer(void)
+void esp_shm_deinit_interface_layer(void)
 {
 	platform_driver_unregister(&esp_shm_driver);
-	s_adapter = NULL;
-}
-
-int esp_validate_chipset(struct esp_adapter *adapter, u8 chipset)
-{
-	if (!adapter)
-		return -EINVAL;
-
-	if (chipset != ESP_FIRMWARE_CHIP_ESP32S31) {
-		esp_err("Chipset=%s ID=%02x not supported for shared memory\n",
-			esp_chipname_from_id(chipset), chipset);
-		adapter->chipset = ESP_FIRMWARE_CHIP_UNRECOGNIZED;
-		return -ENODEV;
-	}
-
-	adapter->chipset = chipset;
-	esp_info("Chipset=%s ID=%02x detected over shared memory\n",
-		 esp_chipname_from_id(chipset), chipset);
-	return 0;
-}
-
-int esp_adjust_spi_clock(struct esp_adapter *adapter, u8 spi_clk_mhz)
-{
-	return 0;
 }

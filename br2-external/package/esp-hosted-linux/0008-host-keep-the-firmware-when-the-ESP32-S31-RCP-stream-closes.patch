@@ -13,10 +13,9 @@ the RCP with Spinel RESET when it opens the stream.
 
 Upstream: not sent
 ---
-diff --git a/host/esp_rcp.c b/host/esp_rcp.c
 --- a/host/esp_rcp.c
 +++ b/host/esp_rcp.c
-@@ -321,8 +321,14 @@
+@@ -368,8 +368,14 @@ static int esp_rcp_release(struct inode *inode, struct file *file)
  	 * worker-owned stateful traffic is flushed/waited first, then the old
  	 * firmware incarnation is destroyed. A subsequent open is rejected while
  	 * recovery is pending by esp_rcp_session_ready().
@@ -27,8 +26,8 @@ diff --git a/host/esp_rcp.c b/host/esp_rcp.c
 +	 * the RCP with Spinel RESET when it opens the stream, so keep the
 +	 * incarnation.
  	 */
--	if (session_current && adapter &&
-+	if (!IS_ENABLED(CONFIG_ESP32S31_HOSTED) && session_current && adapter &&
+-	if (adapter &&
++	if (!IS_ENABLED(CONFIG_ESP32S31_HOSTED) && adapter &&
  	    !test_bit(ESP_DRIVER_UNLOADING, &adapter->state_flags) &&
  	    !test_bit(ESP_TRANSPORT_REMOVING, &adapter->state_flags)) {
- 		esp_info("RCP userspace session closed; reincarnating firmware to fence backend state\n");
+ 		esp_adapter_info(adapter, "RCP userspace session closed; reincarnating firmware to fence backend state\n");

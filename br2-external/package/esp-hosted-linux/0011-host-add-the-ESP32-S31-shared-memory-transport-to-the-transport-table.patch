@@ -1,0 +1,34 @@
+From: Marco Müller <hello@annoyedmilk.ch>
+Subject: [PATCH] host: add the ESP32-S31 shared-memory transport to the transport table
+
+esp_init_interface_layer() registers the transports of a table.  Add the
+shared-memory transport of the ESP32-S31 (linux/drivers/net/wireless/
+espressif/esp_hosted/esp_shm.c of esp32-s31-linux), built with
+ESP_BUILD_SHM.
+
+Upstream: not sent
+---
+--- a/host/esp_transport.c
++++ b/host/esp_transport.c
+@@ -45,6 +45,9 @@ static const struct esp_transport_driver transport_drivers[] = {
+ #ifdef ESP_BUILD_USB
+ 	{ esp_usb_init_interface_layer, esp_usb_deinit_interface_layer, NULL },
+ #endif
++#ifdef ESP_BUILD_SHM
++	{ esp_shm_init_interface_layer, esp_shm_deinit_interface_layer, NULL },
++#endif
+ };
+ 
+ int esp_init_interface_layer(u32 speed)
+--- a/host/include/esp_transport_backend.h
++++ b/host/include/esp_transport_backend.h
+@@ -23,5 +23,9 @@ void esp_sdio_deinit_interface_layer(void);
+ int esp_usb_init_interface_layer(u32 speed);
+ void esp_usb_deinit_interface_layer(void);
+ #endif
++#ifdef ESP_BUILD_SHM
++int esp_shm_init_interface_layer(u32 speed);
++void esp_shm_deinit_interface_layer(void);
++#endif
+ 
+ #endif

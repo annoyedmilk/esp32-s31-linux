@@ -8,10 +8,9 @@ give them to netif_receive_skb_list() in one BH-disabled section.
 
 Upstream: not sent
 ---
-diff --git a/host/main.c b/host/main.c
 --- a/host/main.c
 +++ b/host/main.c
-@@ -2017,7 +2017,9 @@
+@@ -3230,7 +3230,9 @@ static bool esp_rx_session_ready(struct esp_adapter *adapter)
  		!test_bit(ESP_TRANSPORT_REMOVING, &adapter->state_flags);
  }
  
@@ -22,7 +21,7 @@ diff --git a/host/main.c b/host/main.c
  {
  	struct esp_wifi_device *priv = NULL;
  	struct esp_payload_header *payload_header = NULL;
-@@ -2112,7 +2114,7 @@
+@@ -3338,7 +3340,7 @@ static void process_rx_packet(struct esp_adapter *adapter, struct sk_buff *skb)
  			}
  			skb->dev = priv->ndev;
  			skb->protocol = eth_type_trans(skb, priv->ndev);
@@ -31,7 +30,7 @@ diff --git a/host/main.c b/host/main.c
  		} else if (payload_header->packet_type == PACKET_TYPE_DATA) {
  			if (!priv->ndev || !test_bit(ESP_NETWORK_UP, &priv->priv_flags) ||
  			    priv->ndev->reg_state != NETREG_REGISTERED) {
-@@ -2123,7 +2125,7 @@
+@@ -3349,7 +3351,7 @@ static void process_rx_packet(struct esp_adapter *adapter, struct sk_buff *skb)
  			skb->protocol = eth_type_trans(skb, priv->ndev);
  			skb->ip_summed = CHECKSUM_NONE;
  			priv->stats.rx_bytes += skb->len;
@@ -40,7 +39,7 @@ diff --git a/host/main.c b/host/main.c
  			priv->stats.rx_packets++;
  		} else if (payload_header->packet_type == PACKET_TYPE_COMMAND_RESPONSE) {
  			process_cmd_resp(priv->adapter, skb);
-@@ -2298,14 +2300,37 @@
+@@ -3512,15 +3514,38 @@ void esp_tx_resume(struct esp_wifi_device *priv)
  		netif_wake_queue(priv->ndev);
  }
  
@@ -69,9 +68,10 @@ diff --git a/host/main.c b/host/main.c
  
  	if (!adapter || !adapter->if_ops || !adapter->if_ops->read)
  		return -EINVAL;
--	while ((skb = adapter->if_ops->read(adapter)))
+ 	while (esp_rx_work_allowed(adapter) &&
+-	       (skb = adapter->if_ops->read(adapter)))
 -		process_rx_packet(adapter, skb);
-+	while ((skb = adapter->if_ops->read(adapter))) {
++	       (skb = adapter->if_ops->read(adapter))) {
 +		process_rx_packet(adapter, skb, &rx_list);
 +		if (++n % ESP_RX_BATCH == 0)
 +			esp_rx_deliver(&rx_list);

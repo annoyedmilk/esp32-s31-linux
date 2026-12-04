@@ -6,19 +6,9 @@ After DEINIT, the firmware drops its DISCONNECTED event.  The host waited
 
 Upstream: not sent
 ---
---- a/host/include/esp_cmd.h
-+++ b/host/include/esp_cmd.h
-@@ -38,6 +38,7 @@
- void esp_cmd_transport_failed(struct esp_adapter *adapter, uint8_t cmd_code,
- 		uint16_t cmd_seq, int error);
- void esp_wifi_put_bss(struct esp_wifi_device *priv);
-+void esp_mlme_drop_disconnect_wait(struct esp_wifi_device *priv);
- int cmd_scan_request(struct esp_wifi_device *priv,
- 		struct cfg80211_scan_request *request);
- int cmd_get_mac(struct esp_wifi_device *priv);
 --- a/host/esp_cmd.c
 +++ b/host/esp_cmd.c
-@@ -531,6 +531,19 @@
+@@ -555,6 +555,19 @@ static void esp_mlme_timeout_work(struct work_struct *work)
  	}
  }
  
@@ -38,9 +28,19 @@ Upstream: not sent
  static void esp_scan_timeout_work(struct work_struct *work)
  {
  	struct esp_wifi_device *priv = container_of(work, struct esp_wifi_device,
+--- a/host/include/esp_cmd.h
++++ b/host/include/esp_cmd.h
+@@ -40,6 +40,7 @@ void esp_cmd_transport_failed(struct esp_adapter *adapter, uint8_t cmd_code,
+ void esp_cmd_transport_failed_generation(struct esp_adapter *adapter,
+ 		u8 cmd_code, u16 cmd_seq, int error, u32 generation);
+ void esp_wifi_put_bss(struct esp_wifi_device *priv);
++void esp_mlme_drop_disconnect_wait(struct esp_wifi_device *priv);
+ int cmd_scan_request(struct esp_wifi_device *priv,
+ 		struct cfg80211_scan_request *request);
+ int cmd_get_mac(struct esp_wifi_device *priv);
 --- a/host/main.c
 +++ b/host/main.c
-@@ -1428,6 +1428,7 @@
+@@ -2762,6 +2762,7 @@ static int esp_stop(struct net_device *ndev)
  				esp_err("Failed to deinit interface");
  				return 0;
  			}

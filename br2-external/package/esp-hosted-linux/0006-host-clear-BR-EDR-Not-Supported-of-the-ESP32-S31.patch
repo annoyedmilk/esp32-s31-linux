@@ -8,8 +8,8 @@ Upstream: not sent
 ---
 --- a/host/main.c
 +++ b/host/main.c
-@@ -973,6 +973,24 @@
- 		adapter->if_ops->commit_fw_recovery(adapter);
+@@ -2391,6 +2391,24 @@ static void esp_clear_boot_metadata(struct esp_adapter *adapter)
+ 	WRITE_ONCE(adapter->tx_aggr_size, 0);
  }
  
 +/*
@@ -32,8 +32,8 @@ Upstream: not sent
 +
  static int process_event_esp_bootup(struct esp_adapter *adapter, u8 *evt_buf, u8 len)
  {
- 	int len_left = len, tag_len, ret = 0;
-@@ -2167,6 +2185,9 @@
+ 	struct esp_boot_metadata meta = { 0 };
+@@ -3445,6 +3463,9 @@ static void process_rx_packet(struct esp_adapter *adapter, struct sk_buff *skb)
  		payload_len = skb->len - 1;
  		hci_skb_pkt_type(skb) = pkt_type;
  		skb_pull(skb, 1);
