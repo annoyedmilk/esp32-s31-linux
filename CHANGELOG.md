@@ -14,8 +14,10 @@ Each version, newest first. The update notes come first in each version.
 - Linux 7.3.5, with Bluetooth L2CAP security fixes.
 - Buildroot 2026.08.2, with security fixes for musl, libcurl, iperf3,
   expat, GLib and zlib.
-- ESP-Hosted 1.0.6.0.24. `iw dev wlan0 set power_save on` turns on the
-  modem sleep of the station. Power save stays off by default.
+- ESP-Hosted 1.0.6.0.30. `iw dev wlan0 set power_save on` turns on the
+  modem sleep of the station. Power save stays off by default. The firmware
+  keeps an SAE Confirm of the access point that arrives early (WPA3), and
+  scans send the probe request elements of `wpa_supplicant`.
 - `/etc/os-release` has the version of the image (`IMAGE_VERSION`), and the
   loader prints the same version at boot.
 - Each release has the licence texts and the sources of its images.
