@@ -1,0 +1,42 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Xu Si Yu <xusiyu@espressif.com>
+Date: Tue, 11 Aug 2026 20:43:04 +0800
+Subject: [PATCH] fix(ieee802154): clear RX buffer state on MAC init
+
+
+Upstream: ead749a7ab7 (release/v6.1)
+---
+ components/ieee802154/driver/esp_ieee802154_dev.c | 13 +++++++++++--
+ 1 file changed, 11 insertions(+), 2 deletions(-)
+
+diff --git a/components/ieee802154/driver/esp_ieee802154_dev.c b/components/ieee802154/driver/esp_ieee802154_dev.c
+index 974de127c1c..9c70bdc8465 100644
+--- a/components/ieee802154/driver/esp_ieee802154_dev.c
++++ b/components/ieee802154/driver/esp_ieee802154_dev.c
+@@ -127,6 +127,16 @@ esp_err_t ieee802154_receive_handle_done(const uint8_t *data)
+     return ESP_OK;
+ }
+ 
++static void ieee802154_rx_buffer_clear(void)
++{
++    memset(s_rx_frame, 0, sizeof(s_rx_frame));
++    memset(s_rx_frame_info, 0, sizeof(s_rx_frame_info));
++    s_rx_index = 0;
++    s_recent_rx_frame_info_index = 0;
++    s_needs_next_operation = false;
++    s_pending_rx_stop = false;
++}
++
+ static IRAM_ATTR void event_end_process(void)
+ {
+     ieee802154_etm_channel_clear(IEEE802154_ETM_CHANNEL0);
+@@ -918,8 +928,7 @@ esp_err_t ieee802154_mac_init(void)
+ 
+     ieee802154_txon_delay_set();
+ 
+-    memset(s_rx_frame, 0, sizeof(s_rx_frame));
+-
++    ieee802154_rx_buffer_clear();
+     ieee802154_set_state(IEEE802154_STATE_IDLE);
+ 
+     // TODO: Add flags for IEEE802154 ISR allocating. TZ-102
