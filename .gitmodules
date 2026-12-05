@@ -5,7 +5,7 @@
 [submodule "external/buildroot"]
 	path = external/buildroot
 	url = https://gitlab.com/buildroot.org/buildroot.git
-	branch = 2026.08.x
+	branch = 2026.11.x
 	shallow = true
 [submodule "external/esp-hosted-linux"]
 	path = external/esp-hosted-linux
