@@ -30,7 +30,7 @@ Each version, newest first. The update notes come first in each version.
   other kernel code. A pipe round trip takes about 35 % less time than in
   v0.11.0.
 - The Bluetooth proxy, the MQTT scripts and the Thread relay are tested
-  with Home Assistant 2026.11.1. `mqtt-report.sh` retains its state, so
+  with Home Assistant 2026.12.0. `mqtt-report.sh` retains its state, so
   Home Assistant shows the sensors after the first run.
 - Improv Wi-Fi setup also ends when the board has a default route, for
   example on Ethernet.
