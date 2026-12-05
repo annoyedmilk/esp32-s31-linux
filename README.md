@@ -301,35 +301,6 @@ scripts.
   the disk boards with
   `ln -sf /usr/share/zoneinfo/Europe/Zurich /etc/localtime`.
 
-## Updates and compatibility
-
-From v1.0.0, the releases of one major version keep these interfaces: the
-output of the `pinctrl` command, the banner line
-`=== ESP32-S31 Linux / Buildroot ===`, and the names in `/etc/default/*`.
-A release that changes one of them has a new major version. The flash of
-the module alone is almost full, so a minor release can change its
-partition table. Its release page then says so, because the update can
-erase the overlay in the `data` partition.
-
-To update, flash `flash.bin` of the new release. On the Korvo-1 and the
-Function-CoreBoard-1, also write the disk image of the same release: this
-erases the files on the disk, so copy them first. The page of each release
-on GitHub says what an update from the version before needs.
-
-## Tested hardware
-
-The port is tested on the ESP32-S31-Korvo-1 with chip revision v0.0 and
-eFuse block revision v0.0, as the 2nd stage bootloader prints them in the
-boot log. A different revision can change the behavior.
-`python -m esptool --chip esp32s31 -p PORT chip-id` shows the revision of
-your board.
-
-The `esp32s31` and `korvo1` builds are tested on the Korvo-1. The
-`coreboard1` build is tested on a Korvo-1 with the root on a USB stick;
-Ethernet, the eFuse MAC address, the LED and the I2C pins are not tested
-on a Function-CoreBoard-1. Also not tested: the access point with a
-client, a USB Ethernet adapter on the Korvo-1, and a power cut.
-
 ## Build from source
 
 On a macOS host, the build needs:

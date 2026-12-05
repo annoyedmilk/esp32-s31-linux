@@ -268,29 +268,6 @@ mkdir -p /root/.ssh && chmod 700 /root/.ssh && echo 'ssh-ed25519 AAAA... you@hos
   例如 `TZ="CST-8"`；在磁盘开发板上也可以用
   `ln -sf /usr/share/zoneinfo/Asia/Shanghai /etc/localtime`。
 
-## 更新与兼容性
-
-从 v1.0.0 起，同一主版本的各发布版本保持以下接口不变：`pinctrl` 命令的输出、
-横幅行 `=== ESP32-S31 Linux / Buildroot ===` 以及 `/etc/default/*` 中的名称。
-更改其中任一接口的发布版本使用新的主版本号。单独模组的 flash 几乎已满，因此
-次版本可以更改其分区表。此时其发布页面会说明这一点，因为更新可能会清除
-`data` 分区中的 overlay。
-
-更新时，烧录新发布版本的 `flash.bin`。在 Korvo-1 和 Function-CoreBoard-1 上，
-还要写入同一发布版本的磁盘镜像：这会清除磁盘上的文件，请先复制。GitHub 上每个
-发布版本的页面说明从上一版本更新所需的步骤。
-
-## 已测试的硬件
-
-本移植在 ESP32-S31-Korvo-1 上测试，芯片版本 v0.0，eFuse 块版本 v0.0
-（以二级引导加载程序在启动日志中打印的为准）。不同版本可能导致行为不同。
-`python -m esptool --chip esp32s31 -p PORT chip-id` 显示开发板的版本。
-
-`esp32s31` 和 `korvo1` 构建在 Korvo-1 上测试。`coreboard1` 构建在 Korvo-1
-上测试，根文件系统位于 U 盘；以太网、eFuse MAC 地址、LED 和 I2C 引脚尚未在
-Function-CoreBoard-1 上测试。以下也尚未测试：有客户端连接的接入点、Korvo-1 上的
-USB 以太网适配器，以及断电。
-
 ## 从源码构建
 
 在 macOS 主机上，构建需要：
