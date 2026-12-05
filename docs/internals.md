@@ -578,8 +578,13 @@ the USB transport in shared SRAM. The layout is in
   board until its SA Query fails. ESP-Hosted 1.0.6.0.30 (`341353f`) keeps
   an SAE Confirm of the access point that arrives before the Confirm of
   the host; before, the firmware dropped it, and the attempt ended with an
-  authentication timeout. The host computes SAE slowly here, so this can
-  be the same failure. It is not tested yet.
+  authentication timeout. It does not remove this failure: with v1.0.0-rc3
+  on the Korvo-1, 3 of 20 resets connect at the first try, and 10 of 10
+  reboots and 20 of 20 reconnects do. The host driver of 1.0.6.0.30 also
+  drops the `DISCONNECT_EVENT` of the failed try, because its sequence
+  number matches no pending command. Thus its MLME timeout restarts the
+  firmware approximately 5 s after the auth request, and Bluetooth and the
+  RCP restart too. The connection then comes approximately 6 s later.
 - The access point works with WPA2. WPA3 (SAE) and protected management
   frames on the access point do not work correctly yet. ESP-Hosted
   1.0.6.0.23 (`5dfbbc8`) fixes a part: the SoftAP encrypts its robust
