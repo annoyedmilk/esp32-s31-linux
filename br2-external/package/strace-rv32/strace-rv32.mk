@@ -5,7 +5,7 @@
 ################################################################################
 
 # The same release as package/strace, with a port to RISC-V 32-bit.
-STRACE_RV32_VERSION = 7.1
+STRACE_RV32_VERSION = 7.3
 STRACE_RV32_SOURCE = strace-$(STRACE_RV32_VERSION).tar.xz
 STRACE_RV32_SITE = https://github.com/strace/strace/releases/download/v$(STRACE_RV32_VERSION)
 STRACE_RV32_LICENSE = LGPL-2.1+
