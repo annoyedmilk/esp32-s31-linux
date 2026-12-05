@@ -19,5 +19,5 @@ if [ -z "$(printf '%s' "$section" | tr -d '[:space:]')" ]; then
 fi
 printf '%s\n' "$section" | sed '/^$/d'
 printf '\n%s\n\n%s\n' \
-	"The boards, the quick start and the update are in the [README](https://github.com/annoyedmilk/esp32-s31-linux/blob/$tag/README.md)." \
+	"The boards and the quick start are in the [README](https://github.com/annoyedmilk/esp32-s31-linux/blob/$tag/README.md)." \
 	'The `*-licenses.tar.xz` and `*-sources.tar` files have the licence texts and the sources of the images.'
