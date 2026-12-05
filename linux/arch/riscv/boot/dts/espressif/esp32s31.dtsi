@@ -115,7 +115,7 @@
 		clock-frequency = <320000000>;
 	};
 
-	/* The PHY driver switches the 12 MHz USB reference clock on and off. */
+	/* The 12 MHz USB reference clock of dwc2.  The PHY driver gates it. */
 	usb_ref_clk: usb-ref-clock {
 		compatible = "fixed-clock";
 		#clock-cells = <0>;

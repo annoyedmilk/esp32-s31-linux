@@ -4,7 +4,8 @@
 # 802.15.4 RCP, with BACKBONE (wlan0 when it is up, else eth0).  With
 # THREAD_MODE=relay in /etc/default/thread, start thread-relay for Home
 # Assistant instead.  thread-start stop: stop either one and the radio.
-# Not at boot: the radio takes Wi-Fi time only while it runs.
+# At boot only in the relay mode (S60thread): the radio takes Wi-Fi time
+# only while it runs.
 
 CTL=/usr/libexec/openthread/ot-ctl
 DAEMON=/usr/sbin/ot-daemon

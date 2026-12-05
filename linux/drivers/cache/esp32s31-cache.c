@@ -5,8 +5,8 @@
  * ESP32-S31 cache controller: non-standard cache maintenance for DMA
  *
  * The hart has no Zicbom.  Thus the only way to make DMA buffers in cached
- * memory coherent is the sync engine of the cache controller.  The uncached
- * alias of PSRAM at 0xc0000000 is not used.  One set of global SYNC_*
+ * memory coherent is the sync engine of the cache controller.  DMA does not
+ * use the uncached alias of PSRAM at 0xc0000000.  One set of global SYNC_*
  * registers holds one operation at a time.  OpenSBI does all sync operations
  * in M-mode under one lock, and this driver asks for them through the vendor
  * SBI extension.  The SBI call also works early in the boot, before an

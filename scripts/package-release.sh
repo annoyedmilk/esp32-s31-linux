@@ -6,7 +6,8 @@
 #
 #   scripts/package-release.sh v0.1.0 korvo1
 #
-# Output in build/release/.  Run it for each board, then make the checksums.
+# Output in build/release/, with SHA256SUMS of all files there.  Run it for
+# each board.
 set -eu
 
 cd "$(dirname "$0")/.."

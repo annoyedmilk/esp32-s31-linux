@@ -7,7 +7,7 @@ $(error BOARD must be esp32s31, coreboard1 or korvo1, not "$(BOARD)")
 endif
 
 # The version of the images: the tag of a release, else the commit.  CI sets
-# it once for each job; the container and idf.py get it from the environment.
+# it once for each job.  The container and idf.py get it as an argument.
 ESP32S31_VERSION ?= $(shell git describe --always --dirty)
 ESP32S31_VERSION := $(ESP32S31_VERSION)
 export ESP32S31_VERSION
@@ -142,7 +142,7 @@ help:
 		'  make kernel-clean                  re-extract the kernel after a patch change' \
 		'  make kernel-vmlinux                fetch vmlinux from the build volume for GDB' \
 		'  make kernel-menuconfig             configure the kernel' \
-		'  make kernel-saveconfig             write the configuration back' \
+		'  make kernel-saveconfig             write linux.config back (BOARD=korvo1)' \
 		'' \
 		'Disk (the card or the USB stick), once it is in the Mac' \
 		'(see: diskutil list external):' \

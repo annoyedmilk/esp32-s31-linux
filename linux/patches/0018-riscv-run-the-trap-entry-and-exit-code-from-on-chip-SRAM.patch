@@ -23,8 +23,8 @@ diff --git a/arch/riscv/Kconfig b/arch/riscv/Kconfig
 +	  Run the trap entry and exit code, the noinstr text, from on-chip
 +	  SRAM that the core fetches without its instruction cache.  Each
 +	  trap then runs the same code at the same speed, and that code does
-+	  not take ways of the instruction cache from other code.  Selected
-+	  by SoCs with a small instruction cache.  Kallsyms does not cover
++	  not take ways of the instruction cache from other code.  SoCs
++	  with a small instruction cache imply it.  Kallsyms does not cover
 +	  this code, so backtraces show its raw addresses.
 +
 +config RISCV_TRAP_SRAM_PHYS

@@ -82,7 +82,7 @@
 #define ESP32_UART_RX_INTS \
 	(UART_RXFIFO_FULL_INT | UART_RXFIFO_TOUT_INT | UART_BRK_DET_INT)
 
-/* The divider in 1/16 steps: 8.0 to 4095.9375.  At 40 MHz: 9767 to 5M baud. */
+/* The divider in 1/16 steps: 8.0 to 4095.9375.  At 40 MHz: 9766 to 5M baud. */
 #define ESP32_UART_DIV16_MIN		(16 * 8)
 #define ESP32_UART_DIV16_MAX		(16 * UART_CLKDIV + 15)
 
