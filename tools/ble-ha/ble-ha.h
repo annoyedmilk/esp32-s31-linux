@@ -55,7 +55,6 @@ struct api_info {
 	const char *model;
 };
 
-size_t pb_varint(uint8_t *p, uint64_t v);
 size_t api_frame(uint8_t *buf, uint32_t type, const uint8_t *msg, size_t len);
 size_t api_hello(uint8_t *buf, const struct api_info *info);
 size_t api_device_info(uint8_t *buf, const struct api_info *info);

@@ -16,7 +16,7 @@
 /* PASSIVE_SCAN | RAW_ADVERTISEMENTS */
 #define PROXY_FEATURES	(1u << 0 | 1u << 5)
 
-size_t pb_varint(uint8_t *p, uint64_t v)
+static size_t pb_varint(uint8_t *p, uint64_t v)
 {
 	size_t n = 0;
 

@@ -384,8 +384,6 @@ static int open_registers(const char *regs_file)
 		printf("Must be root\n");
 	else if (ret == -ENOENT)
 		printf("No /dev/esp32s31-gpiomem: the kernel needs CONFIG_PINCTRL_ESP32S31_GPIOMEM\n");
-	else if (ret == -ENOSYS)
-		printf("This build has no hardware access: use --regs FILE\n");
 	else if (ret)
 		printf("Failed to map the registers - %s\n", strerror(-ret));
 	if (ret)
