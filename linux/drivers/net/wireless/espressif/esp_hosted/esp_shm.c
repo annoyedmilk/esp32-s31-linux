@@ -15,10 +15,8 @@
 #include <linux/skbuff.h>
 #include <linux/workqueue.h>
 
-#include "utils.h"
 #include "esp_if.h"
 #include "esp_api.h"
-#include "esp_utils.h"
 #include "esp_transport_backend.h"
 #include "esp_transport_tx.h"
 #include "esp32s31-hosted-shm.h"
