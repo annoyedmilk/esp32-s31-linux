@@ -5,7 +5,7 @@
 ################################################################################
 
 # The monthly tag.  mbedtls is a submodule, so this is a git download.
-OPENTHREAD_VERSION = v2026.10.0
+OPENTHREAD_VERSION = v2026.12.0
 OPENTHREAD_SITE = https://github.com/openthread/openthread.git
 OPENTHREAD_SITE_METHOD = git
 OPENTHREAD_GIT_SUBMODULES = YES
