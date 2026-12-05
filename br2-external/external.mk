@@ -18,8 +18,9 @@ define WPA_SUPPLICANT_DISABLE_UNUSED
 endef
 WPA_SUPPLICANT_POST_CONFIGURE_HOOKS += WPA_SUPPLICANT_DISABLE_UNUSED
 
-# No glib bindings or gpio-manager: unused, and they keep libgio in the image.
-LIBGPIOD2_CONF_OPTS += -Dbindings-glib=disabled -Ddbus=disabled
+# No glib bindings: unused, and they keep libgio in the image.  Buildroot
+# already leaves out gpio-manager (dbus).
+LIBGPIOD2_CONF_OPTS += -Dbindings-glib=disabled
 
 # Without OpenSSL, iperf3 does not load libcrypto at each start.
 IPERF3_CONF_OPTS += --without-openssl

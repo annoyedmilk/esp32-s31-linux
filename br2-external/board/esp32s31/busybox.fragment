@@ -1,7 +1,5 @@
 # No RTC: the udhcpc hook sets the clock with a one-shot ntpd client.
 CONFIG_NTPD=y
-# CONFIG_FEATURE_NTPD_SERVER is not set
-# CONFIG_FEATURE_NTPD_CONF is not set
 
 # Buildroot gives no pidfile directory, so crond puts crond.reboot into /.
 # There the file stays, on the disk or in the flash, and @reboot jobs run

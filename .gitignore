@@ -4,6 +4,5 @@ bootloader/sdkconfig
 __pycache__/
 .DS_Store
 logs/*.log
-logs/*.json
 local-overlay/*
 !local-overlay/.empty

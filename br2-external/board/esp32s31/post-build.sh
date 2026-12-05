@@ -16,9 +16,6 @@ grep -qF 'ttyS0::respawn:/sbin/getty -L -n -l /sbin/serial-autologin ttyS0 11520
 	{ echo "post-build.sh: no autologin getty on ttyS0 in /etc/inittab" >&2; exit 1; }
 test -x "$1/sbin/serial-autologin"
 
-# BusyBox installs a start script for its httpd.  Here httpd is a tool.
-rm -f "$1/etc/init.d/S90httpd"
-
 # ROOT BIN LIBEXEC START: move BIN to LIBEXEC; in its place, a wrapper that
 # runs START first.
 wrap() {
