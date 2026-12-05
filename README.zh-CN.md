@@ -31,7 +31,7 @@ ESP ROM -> ESP-IDF 2nd stage -> loader (hart 0) -> OpenSBI (hart 1) -> Linux (ha
 
 1. 从最新的[发布版本](https://github.com/annoyedmilk/esp32-s31-linux/releases)
    下载对应开发板的文件。
-2. 安装经过测试的 esptool：`pip install "esptool==5.5.0"`
+2. 安装经过测试的 esptool：`pip install "esptool==5.7.0"`
    （版本见 `bootloader/esptool.version`）。
 3. 连接开发板的 UART 端口。Korvo-1 上是 UART Type-C 口。Korvo-1 和
    Function-CoreBoard-1 的 USB 转串口芯片是 CP2102N，部分

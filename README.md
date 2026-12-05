@@ -31,7 +31,7 @@ of the two boards.
 
 1. Get the files of your board from the newest
    [release](https://github.com/annoyedmilk/esp32-s31-linux/releases).
-2. Install the tested esptool: `pip install "esptool==5.5.0"`
+2. Install the tested esptool: `pip install "esptool==5.7.0"`
    (the version in `bootloader/esptool.version`).
 3. Connect the UART port of the board. On the Korvo-1, this is the UART
    Type-C port. The USB bridge is a CP2102N on the Korvo-1 and the

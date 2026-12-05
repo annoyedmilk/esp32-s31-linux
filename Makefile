@@ -21,7 +21,7 @@ IDF_VERSION := $(shell sed -n 's/^set(IDF_VERSION_M[AI][JN]OR \([0-9]*\))/\1/p' 
 	"$(IDF_PATH)/tools/cmake/version.cmake" 2>/dev/null | paste -sd. -)
 PYTHON ?= $(lastword $(foreach p,$(sort $(wildcard $(IDF_TOOLS_PATH)/python_env/idf$(IDF_VERSION)_*/bin/python)),$(if $(realpath $(p)),$(p))))
 ESPTOOL := $(PYTHON) -m esptool
-# The tested esptool, with its flasher stub.  Move it with the ESP-IDF pin.
+# The tested esptool, with its flasher stub.
 ESPTOOL_VERSION := $(shell cat bootloader/esptool.version)
 ESPTOOL_CHECK = @v=$$($(ESPTOOL) version 2>/dev/null | tail -1); \
 	test "$$v" = "$(ESPTOOL_VERSION)" || { \
