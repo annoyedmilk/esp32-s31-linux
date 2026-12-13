@@ -1,0 +1,43 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Jin Cheng <jinCheng@espressif.com>
+Date: Mon, 16 Nov 2026 15:09:44 +0800
+Subject: [PATCH] fix(bt/hci): Reject a VHCI host packet that has no type byte
+
+Related to IDF-16787
+
+Upstream: 9c4f1ae039d (release/v6.1)
+---
+ .../bt/porting/transport/driver/vhci/hci_driver_standard.c    | 4 ++++
+ .../porting_btdm/transport/driver/vhci/hci_driver_standard.c  | 4 ++++
+ 2 files changed, 8 insertions(+)
+
+diff --git a/components/bt/porting/transport/driver/vhci/hci_driver_standard.c b/components/bt/porting/transport/driver/vhci/hci_driver_standard.c
+index 82626057823..2d2d329780d 100644
+--- a/components/bt/porting/transport/driver/vhci/hci_driver_standard.c
++++ b/components/bt/porting/transport/driver/vhci/hci_driver_standard.c
+@@ -151,6 +151,10 @@ esp_vhci_host_send_packet(uint8_t *data, uint16_t len)
+         return;
+     }
+ 
++    if (data == NULL || len == 0) {
++        return;
++    }
++
+     hci_driver_vhci_tx(data[0], data, len, HCI_DRIVER_DIR_H2C);
+ }
+ 
+diff --git a/components/bt/porting_btdm/transport/driver/vhci/hci_driver_standard.c b/components/bt/porting_btdm/transport/driver/vhci/hci_driver_standard.c
+index b68cca67245..08967487231 100644
+--- a/components/bt/porting_btdm/transport/driver/vhci/hci_driver_standard.c
++++ b/components/bt/porting_btdm/transport/driver/vhci/hci_driver_standard.c
+@@ -297,6 +297,10 @@ esp_vhci_host_send_packet(uint8_t *data, uint16_t len)
+         return;
+     }
+ 
++    if (data == NULL || len == 0) {
++        return;
++    }
++
+     hci_driver_vhci_tx(data[0], data, len, HCI_DRIVER_DIR_H2C);
+ }
+ 
