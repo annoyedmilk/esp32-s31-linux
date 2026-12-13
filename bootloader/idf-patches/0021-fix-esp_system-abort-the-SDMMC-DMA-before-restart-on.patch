@@ -1,0 +1,100 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: "Michael.B" <xiaoxufeng@espressif.com>
+Date: Thu, 19 Nov 2026 21:31:16 +0800
+Subject: [PATCH] fix(esp_system): abort the SDMMC DMA before restart on every
+ host
+
+ESP32, ESP32-S3, ESP32-P4 and ESP32-S31 share the DesignWare SD host.
+A CPU reset during an in-flight write into PSRAM leaves that host stuck
+on the next boot. Disable IDMAC and wait for it to reach idle in
+esp_system_reset_modules_on_exit before the module and bus resets.
+
+Upstream: 9a1c3a2939c (master)
+Backport: only the ESP32-S31 part.
+---
+ .../port/soc/esp32s31/system_internal.c       | 47 ++++++++++++++++++-
+ .../soc/esp32s31/register/soc/sdmmc_struct.h  |  6 ++-
+ 2 files changed, 51 insertions(+), 2 deletions(-)
+
+diff --git a/components/esp_system/port/soc/esp32s31/system_internal.c b/components/esp_system/port/soc/esp32s31/system_internal.c
+index c0a0cfbcb2d..2edeedcdde0 100644
+--- a/components/esp_system/port/soc/esp32s31/system_internal.c
++++ b/components/esp_system/port/soc/esp32s31/system_internal.c
+@@ -41,6 +41,7 @@ extern int _bss_end;
+ #include "soc/lp_clkrst_reg.h"
+ #include "soc/hp_system_reg.h"
+ #include "soc/cnnt_sys_struct.h"
++#include "soc/sdmmc_struct.h"
+ 
+ // TODO: [ESP32S31] IDF-14841
+ 
+@@ -58,7 +59,51 @@ void esp_system_reset_modules_on_exit(void)
+     CNNT_SYS_REG.sys_usb_otg20_ctrl.sys_usb_otg20_ahb_rst_en = 1;
+     CNNT_SYS_REG.sys_usb_otg20_ctrl.sys_usb_otg20_apb_rst_en = 1;
+ 
+-    // Stop the SDMMC and EMAC: each has a dedicated DMA that can move PSRAM data.
++    // Stop the SDMMC DMA before resetting the SDMMC module.
++    if ((REG_READ(HP_SYS_CLKRST_SDIO_HOST_CTRL0_REG) & HP_SYS_CLKRST_REG_SDMMC_SYS_CLK_EN) != 0) {
++        int i;
++        typeof(SDMMC.ctrl) ctrl;
++        ctrl.val = SDMMC.ctrl.val;
++        ctrl.use_internal_dma = 0;
++        ctrl.dma_enable = 0;
++        SDMMC.ctrl.val = ctrl.val;
++        SDMMC.bmod.bmod_de = 0;
++        SDMMC.bmod.bmod_fb = 0;
++        for (i = 0; i < 5000 && SDMMC.idsts.idsts_fsm != 0 && SDMMC.idsts.idsts_fsm != 1; i++) {
++            esp_rom_delay_us(1);
++        }
++        for (i = 0; i < 500 && SDMMC.status.dma_req != 0; i++) {
++            esp_rom_delay_us(10);
++        }
++        SDMMC.bmod.bmod_swr = 1;
++        for (i = 0; i < 1000 && SDMMC.bmod.bmod_swr != 0; i++) {
++            esp_rom_delay_us(1);
++        }
++        ctrl.val = SDMMC.ctrl.val;
++        ctrl.dma_reset = 1;
++        SDMMC.ctrl.val = ctrl.val;
++        for (i = 0; i < 1000 && SDMMC.ctrl.dma_reset != 0; i++) {
++            esp_rom_delay_us(1);
++        }
++        ctrl.val = SDMMC.ctrl.val;
++        ctrl.fifo_reset = 1;
++        SDMMC.ctrl.val = ctrl.val;
++        for (i = 0; i < 1000 && SDMMC.ctrl.fifo_reset != 0; i++) {
++            esp_rom_delay_us(1);
++        }
++        ctrl.val = SDMMC.ctrl.val;
++        ctrl.controller_reset = 1;
++        ctrl.fifo_reset = 1;
++        ctrl.dma_reset = 1;
++        SDMMC.ctrl.val = ctrl.val;
++        for (i = 0; i < 1000 && (SDMMC.ctrl.controller_reset != 0 || SDMMC.ctrl.fifo_reset != 0 || SDMMC.ctrl.dma_reset != 0); i++) {
++            esp_rom_delay_us(1);
++        }
++        /* RINTSTS at 0x44. Writing 1 clears the bit. */
++        SDMMC.rintsts.val = 0xFFFFFFFF;
++        SDMMC.idsts.val = 0x1FF;
++    }
++
+     CNNT_SYS_REG.sys_hp_sdmmc_ctrl.sys_sdmmc_rst_en = 1;
+     CNNT_SYS_REG.sys_hp_sdmmc_ctrl.sys_sdmmc_rst_en = 0;
+     CNNT_SYS_REG.sys_hp_emac_ctrl.sys_emac_rst_en = 1;
+diff --git a/components/soc/esp32s31/register/soc/sdmmc_struct.h b/components/soc/esp32s31/register/soc/sdmmc_struct.h
+index e076f3134c4..660cc8581ce 100644
+--- a/components/soc/esp32s31/register/soc/sdmmc_struct.h
++++ b/components/soc/esp32s31/register/soc/sdmmc_struct.h
+@@ -640,7 +640,11 @@ typedef union {
+          *  FIFO count, number of filled locations in FIFO.
+          */
+         uint32_t fifo_count:13;
+-        uint32_t reserved_30:2;
++        uint32_t reserved_30:1;
++        /** dma_req : RO; bitpos: [31]; default: 0;
++         *  DMA request signal.
++         */
++        uint32_t dma_req:1;
+     };
+     uint32_t val;
+ } sdhost_status_reg_t;
