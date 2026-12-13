@@ -1,0 +1,57 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: morris <maoshengrong@espressif.com>
+Date: Tue, 3 Nov 2026 14:13:31 +0800
+Subject: [PATCH] fix(esp_system): stop all DMA masters before resetting the
+ bus on restart
+
+A DMA can still be active when esp_restart() is called. Resetting the
+bus it uses under an in-flight transaction leaves the bus in an unknown
+state, and the next boot may hang on its first access.
+
+Stop every DMA master before resetting the MSPI AXI bus (or the
+SPI0/1 controller on chips without an MSPI AXI reset):
+
+- esp32p4: move EMAC and AHB PDMA resets ahead of the bus reset;
+  also reset H264_DMA (its own engine) before the bus reset
+- esp32s3: reset GDMA and SDIO host before resetting SPI01
+- esp32s2: reset I2S0 DMA (I80 LCD engine) and crypto DMA before
+  resetting SPI01
+- esp32c5/esp32c61/esp32h4: reset GDMA, and SDIO slave where present,
+  before the MSPI AXI reset
+
+Upstream: 1a675fde289 (release/v6.1)
+Backport: only the ESP32-S31 part.
+---
+ .../esp_system/port/soc/esp32s31/system_internal.c   | 12 ++++++++++++
+ 1 file changed, 12 insertions(+)
+
+diff --git a/components/esp_system/port/soc/esp32s31/system_internal.c b/components/esp_system/port/soc/esp32s31/system_internal.c
+index f4d36b9fbe3..c0a0cfbcb2d 100644
+--- a/components/esp_system/port/soc/esp32s31/system_internal.c
++++ b/components/esp_system/port/soc/esp32s31/system_internal.c
+@@ -40,6 +40,7 @@ extern int _bss_end;
+ #include "soc/hp_sys_clkrst_reg.h"
+ #include "soc/lp_clkrst_reg.h"
+ #include "soc/hp_system_reg.h"
++#include "soc/cnnt_sys_struct.h"
+ 
+ // TODO: [ESP32S31] IDF-14841
+ 
+@@ -52,6 +53,17 @@ void esp_system_reset_modules_on_exit(void)
+         }
+     }
+ 
++    // Stop the USB OTG 2.0 core: its dedicated DWC DMA can also move PSRAM data. Its AHB/APB
++    // reset enable defaults to 1 and is cleared at init, so assert it and keep it asserted.
++    CNNT_SYS_REG.sys_usb_otg20_ctrl.sys_usb_otg20_ahb_rst_en = 1;
++    CNNT_SYS_REG.sys_usb_otg20_ctrl.sys_usb_otg20_apb_rst_en = 1;
++
++    // Stop the SDMMC and EMAC: each has a dedicated DMA that can move PSRAM data.
++    CNNT_SYS_REG.sys_hp_sdmmc_ctrl.sys_sdmmc_rst_en = 1;
++    CNNT_SYS_REG.sys_hp_sdmmc_ctrl.sys_sdmmc_rst_en = 0;
++    CNNT_SYS_REG.sys_hp_emac_ctrl.sys_emac_rst_en = 1;
++    CNNT_SYS_REG.sys_hp_emac_ctrl.sys_emac_rst_en = 0;
++
+     // Note: AXI bus doesn't allow an undergoing transaction to be interrupted in the middle
+     // If you want to reset a AXI master, you should make sure that the master is in IDLE first
+     if (gdma_ll_is_bus_clock_enabled(1)) {
