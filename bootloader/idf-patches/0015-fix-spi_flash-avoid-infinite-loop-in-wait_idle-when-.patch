@@ -1,0 +1,46 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: "C.S.M" <caosenmiao@espressif.com>
+Date: Tue, 24 Nov 2026 16:39:44 +0800
+Subject: [PATCH] fix(spi_flash): avoid infinite loop in wait_idle when host
+ stays busy
+
+In spi_flash_chip_generic_wait_idle(), timeout_us is incremented by 1 so the last poll runs without a sleep cycle. When a finite timeout is given and the host stays busy, the inner host_status() loop stops decrementing timeout_us once it reaches 1 and spins forever instead of returning ESP_ERR_TIMEOUT.
+
+Return ESP_ERR_TIMEOUT when timeout_en is true and timeout_us <= 1, and cap each host busy delay to timeout_us - 1 so the final poll is preserved and no status register read occurs while the host is still busy.
+
+Closes https://github.com/espressif/esp-idf/issues/19470
+
+Upstream: cbca225dc70 (release/v6.1)
+---
+ components/spi_flash/spi_flash_chip_generic.c | 14 +++++++++-----
+ 1 file changed, 9 insertions(+), 5 deletions(-)
+
+diff --git a/components/spi_flash/spi_flash_chip_generic.c b/components/spi_flash/spi_flash_chip_generic.c
+index 05133b6b75c..9ea0ca84983 100644
+--- a/components/spi_flash/spi_flash_chip_generic.c
++++ b/components/spi_flash/spi_flash_chip_generic.c
+@@ -436,15 +436,19 @@ esp_err_t spi_flash_chip_generic_wait_idle(esp_flash_t *chip, uint32_t timeout_u
+     const int interval = CHIP_WAIT_IDLE_INTERVAL_US;
+     bool suspend_state = false;
+     while (timeout_us > 0) {
+-        while (!chip->host->driver->host_status(chip->host) && timeout_us > 0) {
+-
++        while (!chip->host->driver->host_status(chip->host)) {
++            if (timeout_en) {
++                if (timeout_us <= 1) {
++                    return ESP_ERR_TIMEOUT;
++                }
+ #if HOST_DELAY_INTERVAL_US > 0
+-            if (timeout_us > 1) {
+-                int delay = MIN(HOST_DELAY_INTERVAL_US, timeout_us);
++                uint32_t delay = MIN((uint32_t)HOST_DELAY_INTERVAL_US, timeout_us - 1);
+                 chip->os_func->delay_us(chip->os_func_data, delay);
+                 timeout_us -= delay;
+-            }
++#else
++                timeout_us--;
+ #endif
++            }
+         }
+ 
+ #if CONFIG_SPI_FLASH_SOFTWARE_RESUME
