@@ -1,0 +1,128 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: zhangyanjiao <zhangyanjiao@espressif.com>
+Date: Wed, 14 Oct 2026 11:16:22 +0800
+Subject: [PATCH] fix(wifi): clamp lib_printf trim length to the stack buffer
+
+vsnprintf() returns the untruncated length, so the trailing-whitespace
+loop could index past temp[]. Bound len to sizeof(temp) before trimming.
+
+Upstream: d634ef8d3ef (release/v6.1)
+---
+ components/esp_coex/src/lib_printf.c | 15 +++++++++++----
+ components/esp_phy/src/lib_printf.c  | 14 ++++++++++----
+ components/esp_wifi/src/lib_printf.c | 16 +++++++++++-----
+ 3 files changed, 32 insertions(+), 13 deletions(-)
+
+diff --git a/components/esp_coex/src/lib_printf.c b/components/esp_coex/src/lib_printf.c
+index deba7289126..88538cd5cdc 100644
+--- a/components/esp_coex/src/lib_printf.c
++++ b/components/esp_coex/src/lib_printf.c
+@@ -1,5 +1,5 @@
+ /*
+- * SPDX-FileCopyrightText: 2016-2025 Espressif Systems (Shanghai) CO LTD
++ * SPDX-FileCopyrightText: 2016-2026 Espressif Systems (Shanghai) CO LTD
+  *
+  * SPDX-License-Identifier: Apache-2.0
+  */
+@@ -26,8 +26,15 @@
+ static int lib_printf(const char* tag, const char* format, va_list arg)
+ {
+     char temp[VPRINTF_STACK_BUFFER_SIZE];
+-    int len = vsnprintf(temp, sizeof(temp) - 1, format, arg);
+-    temp[sizeof(temp) - 1] = 0;
++    /* vsnprintf() appends a terminating '\0' when the size argument is greater than 0.
++     * len returns the length required for the complete formatted output, which may exceed sizeof(temp). */
++    int len = vsnprintf(temp, sizeof(temp), format, arg);
++    if (len < 0) {
++        len = 0;
++    }
++    if ((size_t)len >= sizeof(temp)) {
++        len = sizeof(temp) - 1;
++    }
+     int i;
+     for (i = len - 1; i >= 0; --i) {
+         if (temp[i] != '\n' && temp[i] != '\r' && temp[i] != ' ') {
+@@ -35,7 +42,7 @@ static int lib_printf(const char* tag, const char* format, va_list arg)
+         }
+         temp[i] = 0;
+     }
+-    if (i > 0) {
++    if (i >= 0) {
+         ESP_LOGI(tag, "%s", temp);
+     }
+     return len;
+diff --git a/components/esp_phy/src/lib_printf.c b/components/esp_phy/src/lib_printf.c
+index 4a97ae2bae2..3013de841b0 100644
+--- a/components/esp_phy/src/lib_printf.c
++++ b/components/esp_phy/src/lib_printf.c
+@@ -26,8 +26,15 @@
+ static int lib_printf(const char* tag, const char* format, va_list arg)
+ {
+     char temp[VPRINTF_STACK_BUFFER_SIZE];
+-    int len = vsnprintf(temp, sizeof(temp) - 1, format, arg);
+-    temp[sizeof(temp) - 1] = 0;
++    /* vsnprintf() appends a terminating '\0' when the size argument is greater than 0.
++     * len returns the length required for the complete formatted output, which may exceed sizeof(temp). */
++    int len = vsnprintf(temp, sizeof(temp), format, arg);
++    if (len < 0) {
++        len = 0;
++    }
++    if ((size_t)len >= sizeof(temp)) {
++        len = sizeof(temp) - 1;
++    }
+     int i;
+     for (i = len - 1; i >= 0; --i) {
+         if (temp[i] != '\n' && temp[i] != '\r' && temp[i] != ' ') {
+@@ -35,10 +42,9 @@ static int lib_printf(const char* tag, const char* format, va_list arg)
+         }
+         temp[i] = 0;
+     }
+-    if (i > 0) {
++    if (i >= 0) {
+         ESP_LOGI(tag, "%s", temp);
+     }
+-    va_end(arg);
+     return len;
+ }
+ 
+diff --git a/components/esp_wifi/src/lib_printf.c b/components/esp_wifi/src/lib_printf.c
+index 3a6b8a52cb5..4ea13a81a77 100644
+--- a/components/esp_wifi/src/lib_printf.c
++++ b/components/esp_wifi/src/lib_printf.c
+@@ -1,5 +1,5 @@
+ /*
+- * SPDX-FileCopyrightText: 2016-2024 Espressif Systems (Shanghai) CO LTD
++ * SPDX-FileCopyrightText: 2016-2026 Espressif Systems (Shanghai) CO LTD
+  *
+  * SPDX-License-Identifier: Apache-2.0
+  */
+@@ -26,8 +26,15 @@
+ static int lib_printf(const char* tag, const char* format, va_list arg)
+ {
+     char temp[VPRINTF_STACK_BUFFER_SIZE];
+-    int len = vsnprintf(temp, sizeof(temp) - 1, format, arg);
+-    temp[sizeof(temp) - 1] = 0;
++    /* vsnprintf() appends a terminating '\0' when the size argument is greater than 0.
++     * len returns the length required for the complete formatted output, which may exceed sizeof(temp). */
++    int len = vsnprintf(temp, sizeof(temp), format, arg);
++    if (len < 0) {
++        len = 0;
++    }
++    if ((size_t)len >= sizeof(temp)) {
++        len = sizeof(temp) - 1;
++    }
+     int i;
+     for (i = len - 1; i >= 0; --i) {
+         if (temp[i] != '\n' && temp[i] != '\r' && temp[i] != ' ') {
+@@ -35,10 +42,9 @@ static int lib_printf(const char* tag, const char* format, va_list arg)
+         }
+         temp[i] = 0;
+     }
+-    if (i > 0) {
++    if (i >= 0) {
+         ESP_LOGI(tag, "%s", temp);
+     }
+-    va_end(arg);
+     return len;
+ }
+ 
