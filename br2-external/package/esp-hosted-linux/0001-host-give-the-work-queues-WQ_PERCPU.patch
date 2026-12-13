@@ -2,12 +2,23 @@ From: Marco Müller <hello@annoyedmilk.ch>
 Subject: [PATCH] host: give the work queues WQ_PERCPU
 
 Since 6.17, alloc_workqueue() warns without WQ_PERCPU or WQ_UNBOUND.
-Keep the queues per CPU.
+Keep the queues per CPU.  system_wq is deprecated too, and the kernel
+warns when work goes to it: the recovery watchdog uses
+system_percpu_wq, the queue of schedule_delayed_work().
 
 Upstream: not sent
 ---
 --- a/host/main.c
 +++ b/host/main.c
+@@ -1309,7 +1309,7 @@
+ 				      unsigned int delay_ms, bool restart_timer)
+ {
+ 	if (restart_timer)
+-		mod_delayed_work(system_wq, &adapter->fw_recovery_work,
++		mod_delayed_work(system_percpu_wq, &adapter->fw_recovery_work,
+ 				 msecs_to_jiffies(delay_ms));
+ 	else
+ 		schedule_delayed_work(&adapter->fw_recovery_work,
 @@ -4242,12 +4242,12 @@ static struct esp_adapter *esp_alloc_adapter(void)
  	INIT_WORK(&adapter->mac_filter_work, update_mac_filter);
  
