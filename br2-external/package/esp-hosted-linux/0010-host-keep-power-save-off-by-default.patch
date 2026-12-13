@@ -13,7 +13,7 @@ Upstream: not sent
 ---
 --- a/host/esp_cfg80211.c
 +++ b/host/esp_cfg80211.c
-@@ -3137,6 +3137,8 @@ int esp_add_wiphy(struct esp_adapter *adapter)
+@@ -3135,6 +3135,8 @@ int esp_add_wiphy(struct esp_adapter *adapter)
  	/* Advertise supported cfg80211 capabilities. */
  	wiphy->flags |= WIPHY_FLAG_AP_PROBE_RESP_OFFLOAD;
  	wiphy->flags |= WIPHY_FLAG_REPORTS_OBSS;

@@ -8,7 +8,7 @@ Upstream: not sent
 ---
 --- a/host/esp_cfg80211.c
 +++ b/host/esp_cfg80211.c
-@@ -2931,6 +2931,7 @@ static void esp_reg_notifier(struct wiphy *wiphy,
+@@ -2929,6 +2929,7 @@ static void esp_reg_notifier(struct wiphy *wiphy,
  	struct esp_device *esp_dev;
  	struct esp_adapter *adapter;
  	unsigned long flags;
@@ -16,7 +16,7 @@ Upstream: not sent
  	bool changed;
  
  	if (!wiphy || !request)
-@@ -2950,12 +2951,15 @@ static void esp_reg_notifier(struct wiphy *wiphy,
+@@ -2948,12 +2949,15 @@ static void esp_reg_notifier(struct wiphy *wiphy,
  	default:
  		return;
  	}

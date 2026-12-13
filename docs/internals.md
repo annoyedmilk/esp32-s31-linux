@@ -531,6 +531,12 @@ the USB transport in shared SRAM. The layout is in
   boot event completes the reset. Over USB, a reset restarts the firmware.
   Here the firmware keeps its Wi-Fi state. The fatal error paths of the firmware still call
   `esp_restart()`, which restarts the full chip.
+- Since ESP-Hosted 1.0.6.0.36, the boot event of the USB transport has a
+  boot nonce, and after a reset request the host refuses a boot event
+  with the nonce of the firmware that it reset. Here the same firmware
+  answers the reset, so the shared-memory transport sends its boot event
+  without a nonce, as older firmware does: the host then takes each boot
+  event as a new start.
 - When Wi-Fi stops, the firmware drops the events that are still in its
   event loop. The host waited 5 s for such a disconnect event and then asked
   for a firmware restart. A patch of the host driver stops that wait when

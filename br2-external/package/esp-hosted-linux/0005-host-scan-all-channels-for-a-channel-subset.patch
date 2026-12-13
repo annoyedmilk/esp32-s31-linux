@@ -8,7 +8,7 @@ Upstream: not sent
 ---
 --- a/host/esp_cmd.c
 +++ b/host/esp_cmd.c
-@@ -3496,9 +3496,6 @@ int cmd_scan_request(struct esp_wifi_device *priv, struct cfg80211_scan_request
+@@ -3519,9 +3519,6 @@ int cmd_scan_request(struct esp_wifi_device *priv, struct cfg80211_scan_request
  	struct command_node *cmd_node = NULL;
  	struct scan_request *scan_req;
  	int ret;
@@ -18,7 +18,7 @@ Upstream: not sent
  
  	if (!priv || !priv->adapter || !request) {
  		esp_err("Invalid argument\n");
-@@ -3521,27 +3518,6 @@ int cmd_scan_request(struct esp_wifi_device *priv, struct cfg80211_scan_request
+@@ -3544,27 +3541,6 @@ int cmd_scan_request(struct esp_wifi_device *priv, struct cfg80211_scan_request
  		return -EOPNOTSUPP;
  	}
  
@@ -46,7 +46,7 @@ Upstream: not sent
  	if (test_bit(ESP_CLEANUP_IN_PROGRESS, &priv->adapter->state_flags)) {
  		esp_err("%u cleanup in progress, return", __LINE__);
  		return -EBUSY;
-@@ -3576,6 +3552,10 @@ int cmd_scan_request(struct esp_wifi_device *priv, struct cfg80211_scan_request
+@@ -3599,6 +3575,10 @@ int cmd_scan_request(struct esp_wifi_device *priv, struct cfg80211_scan_request
  	memcpy(scan_req->bssid, request->bssid, MAC_ADDR_LEN);
  #endif
  

@@ -40,7 +40,7 @@ Upstream: not sent
  int cmd_get_mac(struct esp_wifi_device *priv);
 --- a/host/main.c
 +++ b/host/main.c
-@@ -2762,6 +2762,7 @@ static int esp_stop(struct net_device *ndev)
+@@ -2960,6 +2960,7 @@ static int esp_stop(struct net_device *ndev)
  				esp_err("Failed to deinit interface");
  				return 0;
  			}

@@ -8,7 +8,7 @@ Upstream: not sent
 ---
 --- a/host/main.c
 +++ b/host/main.c
-@@ -1723,12 +1723,9 @@ static int process_tx_packet(struct sk_buff *skb)
+@@ -1856,12 +1856,9 @@ static int process_tx_packet(struct sk_buff *skb)
  	struct esp_wifi_device *priv = NULL;
  	struct esp_skb_cb *cb = NULL;
  	struct esp_payload_header *payload_header = NULL;
@@ -22,7 +22,7 @@ Upstream: not sent
  	bool is_eapol;
  
  	/* Get the priv */
-@@ -1757,54 +1754,17 @@ static int process_tx_packet(struct sk_buff *skb)
+@@ -1890,54 +1887,17 @@ static int process_tx_packet(struct sk_buff *skb)
  	len = skb->len;
  	is_eapol = (skb->protocol == htons(ETH_P_PAE));
  

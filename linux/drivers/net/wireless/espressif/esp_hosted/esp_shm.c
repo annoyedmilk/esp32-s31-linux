@@ -371,18 +371,23 @@ static int esp_shm_reinit_after_fw_reset(struct esp_adapter *adapter)
 static int esp_shm_recover_transport(struct esp_adapter *adapter)
 {
 	struct esp_shm_context *ctx = esp_shm_context(adapter);
+	u32 generation = atomic_read(&adapter->fw_recovery_gen);
 
 	if (!ctx || !ctx->running)
 		return -ENODEV;
-	/* A new boot event completes the recovery, as on USB. */
+	/* As on USB, but only the generation check has an effect: the boot
+	 * event has no nonce (shm_slave_api.c), so the core admits it. */
+	if (!esp_expect_boot_replay(adapter, generation))
+		return -EAGAIN;
 	esp_shm_request_ready_replay(ctx);
 	return 0;
 }
 
 /*
  * The firmware cannot restart without Linux: hart 0 and hart 1 share the
- * chip.  A "reset" asks for a new boot event, which the core takes as the
- * new incarnation, as the READY replay of USB.
+ * chip.  A "reset" asks for a new boot event.  It has no boot nonce
+ * (shm_slave_api.c), so the core takes it as a new incarnation, also
+ * after a reset request.
  */
 static int esp_shm_reset_target(struct esp_adapter *adapter, u32 attempt_id)
 {

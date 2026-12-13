@@ -25,6 +25,8 @@
 #include "soc/interrupts.h"
 #include "soc/soc.h"
 #include "interface.h"
+#include "hosted_boot_event.h"
+#include "hosted_transport_backend.h"
 #include "esp32s31-hosted-shm.h"
 #include "shm_flash.h"
 
@@ -325,7 +327,8 @@ static if_ops_t s_if_ops = {
 	.deinit = shm_deinit,
 };
 
-interface_context_t *interface_insert_driver(int (*event_handler)(uint8_t val))
+/* The registry of ESP-Hosted takes the shared memory as its USB backend. */
+interface_context_t *hosted_usb_insert(int (*event_handler)(uint8_t val))
 {
 	memset(&s_context, 0, sizeof(s_context));
 	/* No transport type for shared memory: the frames are USB frames. */
@@ -336,11 +339,25 @@ interface_context_t *interface_insert_driver(int (*event_handler)(uint8_t val))
 	return &s_context;
 }
 
-int interface_remove_driver(void)
+/* The registry calls shm_deinit() first. */
+int hosted_usb_remove(void)
 {
-	shm_deinit(&s_handle);
 	memset(&s_context, 0, sizeof(s_context));
 	return 0;
+}
+
+uint32_t hosted_usb_rx_buf_size(void)
+{
+	return SHM_TO_FW_FRAME_MAX;
+}
+
+/*
+ * The boot event has no boot nonce: the firmware does not restart without
+ * Linux, so the host takes each boot event as a new incarnation.  With the
+ * same nonce, the host would refuse the boot event after a reset request.
+ */
+void esp_hosted_boot_nonce_init(void)
+{
 }
 
 /* One TLV with a 32-bit little-endian value. */
@@ -355,8 +372,8 @@ static void put_tlv32(uint8_t **pos, uint16_t *len, uint8_t type, uint32_t val)
 	*len += 2 + sizeof(val_le);
 }
 
-/* The same boot event as the USB transport sends. */
-esp_err_t send_bootup_event_to_host(uint32_t cap, uint32_t ext_cap)
+/* The boot event of the USB transport, without the boot nonce. */
+esp_err_t hosted_usb_boot_event(uint32_t cap, uint32_t ext_cap)
 {
 	struct esp_internal_bootup_event *event;
 	interface_buffer_handle_t buf_handle = { 0 };

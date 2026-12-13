@@ -2,12 +2,14 @@
 # loader, with the shared-memory transport in place of the USB transport.
 # These are the sources, archives and link options of its network_adapter
 # component.  Its app_main() becomes esp_hosted_main(), which the loader calls.
+# Without hosted_boot_event.c: shm_slave_api.c sends the boot event without a nonce.
 set(hosted ${CMAKE_CURRENT_LIST_DIR}/../../../external/esp-hosted-linux/esp/esp_driver)
 set(hosted_main ${hosted}/network_adapter/main)
 
 idf_component_register(
     SRCS ${hosted_main}/app_main.c ${hosted_main}/slave_bt.c
          ${hosted_main}/cmd.c ${hosted_main}/stats.c
+         ${hosted_main}/hosted_transport_registry.c
          ${hosted_main}/esp_rcp.c ${hosted_main}/esp_rcp_openthread.c
          shm_slave_api.c shm_flash.c
     INCLUDE_DIRS . ${hosted_main}/include ../../../shared
