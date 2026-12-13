@@ -1,0 +1,92 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: morris <maoshengrong@espressif.com>
+Date: Mon, 28 Sep 2026 10:52:50 +0800
+Subject: [PATCH] fix(esp_system): abort AXI DMA before ESP32-S31 CPU software
+ reset
+
+AXI masters cannot be interrupted mid-transaction; a channel left
+running across esp_restart() is wedged when the next boot resets the
+group.
+
+Closes https://github.com/espressif/esp-idf/issues/19147
+
+Upstream: 9b4b3a1aef5 (release/v6.1)
+Backport: without the sec_ll.h include of 5f56aff8d6c.
+---
+ .../esp32s31/include/hal/gdma_ll.h            | 15 ++++++++++
+ .../port/soc/esp32s31/system_internal.c       | 29 +++++++++++++++++++
+ 2 files changed, 44 insertions(+)
+
+diff --git a/components/esp_hal_dma/esp32s31/include/hal/gdma_ll.h b/components/esp_hal_dma/esp32s31/include/hal/gdma_ll.h
+index ccaac9bc904..05aa6b09830 100644
+--- a/components/esp_hal_dma/esp32s31/include/hal/gdma_ll.h
++++ b/components/esp_hal_dma/esp32s31/include/hal/gdma_ll.h
+@@ -132,6 +132,21 @@ static inline void gdma_ll_enable_bus_clock(int group_id, bool enable)
+     }
+ }
+ 
++/**
++ * @brief Check if the bus clock is enabled for the DMA module
++ */
++__attribute__((always_inline))
++static inline bool gdma_ll_is_bus_clock_enabled(int group_id)
++{
++    if (group_id == 0) {
++        return HP_SYS_CLKRST.ahb_pdma_ctrl0.reg_ahb_pdma_sys_clk_en;
++    } else if (group_id == 1) {
++        return HP_SYS_CLKRST.axi_pdma_ctrl0.reg_axi_pdma_sys_clk_en;
++    } else { // group_id == 2, LP AHB GDMA
++        return LP_PERI_CLKRST.ahb_dma_ctrl.lp_ahb_dma_clk_en;
++    }
++}
++
+ /**
+  * @brief Reset the DMA module
+  */
+diff --git a/components/esp_system/port/soc/esp32s31/system_internal.c b/components/esp_system/port/soc/esp32s31/system_internal.c
+index 2da0d2b1275..f4d36b9fbe3 100644
+--- a/components/esp_system/port/soc/esp32s31/system_internal.c
++++ b/components/esp_system/port/soc/esp32s31/system_internal.c
+@@ -26,6 +26,9 @@
+ #endif
+ #include "esp_private/cache_err_int.h"
+ #include "hal/uart_ll.h"
++#include "hal/gdma_ll.h"
++#include "hal/axi_dma_ll.h"
++#include "hal/dma2d_ll.h"
+ #include "esp_memory_utils.h"
+ 
+ #define ALIGN_DOWN(val, align)  ((val) & ~((align) - 1))
+@@ -49,6 +52,32 @@ void esp_system_reset_modules_on_exit(void)
+         }
+     }
+ 
++    // Note: AXI bus doesn't allow an undergoing transaction to be interrupted in the middle
++    // If you want to reset a AXI master, you should make sure that the master is in IDLE first
++    if (gdma_ll_is_bus_clock_enabled(1)) {
++        for (int i = 0; i < GDMA_LL_GET(AXI_PAIRS_PER_GROUP); i++) {
++            axi_dma_ll_tx_abort(AXI_DMA_LL_GET_HW(0), i, true);
++            axi_dma_ll_rx_abort(AXI_DMA_LL_GET_HW(0), i, true);
++            while (!axi_dma_ll_tx_is_reset_avail(AXI_DMA_LL_GET_HW(0), i));
++            while (!axi_dma_ll_rx_is_reset_avail(AXI_DMA_LL_GET_HW(0), i));
++        }
++    }
++    if (dma2d_ll_is_bus_clock_enabled(0)) {
++        for (int i = 0; i < DMA2D_LL_GET(RX_CHANS_PER_INST); i++) {
++            dma2d_ll_rx_abort(DMA2D_LL_GET_HW(0), i, true);
++            while (!dma2d_ll_rx_is_reset_avail(DMA2D_LL_GET_HW(0), i));
++        }
++        for (int i = 0; i < DMA2D_LL_GET(TX_CHANS_PER_INST); i++) {
++            dma2d_ll_tx_abort(DMA2D_LL_GET_HW(0), i, true);
++            while (!dma2d_ll_tx_is_reset_avail(DMA2D_LL_GET_HW(0), i));
++        }
++    }
++
++    // DMA needs to be reset to avoid memory corruption after restart. Now only AHB supports this.
++    // For other AXI DMAs, we have already stop them above.
++    gdma_ll_reset_register(0);
++    gdma_ll_reset_register(2);
++
+     CLEAR_PERI_REG_MASK(HP_SYSTEM_ECC_MEM_LP_CTRL_REG, HP_SYSTEM_ECC_MEM_LP_EN);
+     SET_PERI_REG_MASK(HP_SYSTEM_ECC_MEM_LP_CTRL_REG, HP_SYSTEM_ECC_MEM_LP_FORCE_CTRL);
+ }
