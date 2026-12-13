@@ -37,10 +37,6 @@ GMAKE ?= $(shell command -v gmake 2>/dev/null || command -v make)
 JOBS ?= $(shell sysctl -n hw.ncpu 2>/dev/null || nproc 2>/dev/null || echo 4)
 
 OPENSBI_DIR := external/opensbi
-# The ESP-IDF patches: rom.patch of ESP-Hosted, then the backports.
-IDF_PATCHES := $(addprefix $(CURDIR)/external/esp-hosted-linux/esp/esp_driver/lib/, \
-	rom.patch idf-openthread-custom-rcp-v6.1.patch) \
-	$(sort $(wildcard $(CURDIR)/bootloader/idf-patches/*.patch))
 OPENSBI_SRC := $(BUILD_DIR)/opensbi-src
 OPENSBI_OUT := $(CURDIR)/$(BUILD_DIR)/opensbi
 OPENSBI_PATCHES := $(sort $(wildcard opensbi/patches/*.patch))
@@ -199,11 +195,9 @@ bootloader:
 		fi; \
 	done
 	@mkdir -p "$(BUILD_DIR)"
-	@for p in $(IDF_PATCHES); do \
-		git -C "$(IDF_PATH)" apply --recount --reverse --check "$$p" 2>/dev/null || { \
-			echo 'apply the ESP-Hosted patches and the backports to ESP-IDF first:'; \
-			echo '  IDF_PATH=$(IDF_PATH) scripts/patch-esp-idf.sh'; exit 1; }; \
-	done
+	@IDF_PATH="$(IDF_PATH)" scripts/patch-esp-idf.sh --check 2>/dev/null || { \
+		echo 'apply the ESP-Hosted patches and the backports to ESP-IDF first:'; \
+		echo '  IDF_PATH=$(IDF_PATH) scripts/patch-esp-idf.sh'; exit 1; }
 	@want=$$(cat bootloader/esp-idf.version); \
 	have=$$(git -C "$(IDF_PATH)" rev-parse HEAD~1); \
 	test "$$want" = "$$have" || { \

@@ -6,7 +6,8 @@
 # commit on the commit in bootloader/esp-idf.version.  A commit keeps the
 # ESP-IDF version free of "-dirty".  Its name and date are fixed, so the
 # commit, and the version, are the same on each host.  An earlier commit of
-# this script is replaced.
+# this script is replaced.  With --check, only test that the commit has
+# exactly these patches and that the work tree matches the commit.
 set -eu
 
 cd "$(dirname "$0")/.."
@@ -14,6 +15,21 @@ cd "$(dirname "$0")/.."
 lib=$PWD/external/esp-hosted-linux/esp/esp_driver/lib
 patches="$lib/rom.patch $lib/idf-openthread-custom-rcp-v6.1.patch $PWD/bootloader/idf-patches/*.patch"
 idf() { git -C "$IDF_PATH" "$@"; }
+
+# Apply the series to the parent in a separate index: patches that change
+# the same function cannot be checked one by one.
+if [ "${1:-}" = --check ]; then
+	idf diff --quiet HEAD -- $(idf diff --name-only HEAD~1 HEAD)
+	GIT_INDEX_FILE=$(mktemp)
+	export GIT_INDEX_FILE
+	trap 'rm -f "$GIT_INDEX_FILE"' EXIT
+	idf read-tree HEAD~1
+	for patch in $patches; do
+		idf apply --cached --recount "$patch"
+	done
+	test "$(idf write-tree)" = "$(idf rev-parse 'HEAD^{tree}')"
+	exit
+fi
 
 if [ "$(idf rev-parse HEAD~1 2>/dev/null)" = "$(cat bootloader/esp-idf.version)" ] &&
 	[ "$(idf log -1 --format=%an)" = esp32s31-linux ]; then
