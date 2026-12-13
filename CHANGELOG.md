@@ -12,14 +12,15 @@ Each version, newest first. The update notes come first in each version.
   deleted file stops its service: copy it from the image again.
 - Update: `nft -i` is not in the image. The other `nft` commands do not
   change.
-- Linux 7.3.7, with Bluetooth security fixes (L2CAP, SMP, the link keys)
-  and fixes in netfilter, cfg80211 and mac80211.
+- Linux 7.3.8, with Bluetooth security fixes (L2CAP, SMP, the link keys),
+  fixes in netfilter, cfg80211 and mac80211, and a fix of the RISC-V task
+  switch: a task could keep the user memory access of the previous task.
 - Buildroot 2026.11, with OpenSSL 3.5 LTS in place of 3.6 (at its end of
   life), BlueZ 5.87 and security fixes for musl, libcurl, iperf3, expat,
   GLib and zlib.
 - OpenThread v2026.12.0 (mbedtls 3.6.8) on the Korvo-1 and the
   Function-CoreBoard-1.
-- ESP-Hosted 1.0.6.0.30. `iw dev wlan0 set power_save on` turns on the
+- ESP-Hosted 1.0.6.0.36. `iw dev wlan0 set power_save on` turns on the
   modem sleep of the station. Power save stays off by default. The firmware
   keeps an SAE Confirm of the access point that arrives early (WPA3), and
   scans send the probe request elements of `wpa_supplicant`.
@@ -49,6 +50,9 @@ Each version, newest first. The update notes come first in each version.
   length, and clears its receive state when `ot-daemon` restarts. A sleepy
   Thread child gets its queued frames also when the source match table of
   the radio is full (ESP-IDF fixes).
+- The loader no longer hangs when the flash stays busy or when two of its
+  tasks wait for the flash. After a panic, it stops the DMA of Linux
+  before the restart, so that the next boot does not hang (ESP-IDF fixes).
 
 ## v0.11.0
 
