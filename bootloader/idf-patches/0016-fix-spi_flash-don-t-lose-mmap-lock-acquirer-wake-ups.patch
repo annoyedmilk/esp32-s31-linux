@@ -1,0 +1,46 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Stefan Slivinski <sslivins@gmail.com>
+Date: Sun, 1 Nov 2026 20:03:24 -0800
+Subject: [PATCH] fix(spi_flash): don't lose mmap-lock acquirer wake-ups
+
+mmap_lock_unfreeze() wakes waiting acquirers by giving semphr_acq once
+per waiter, but semphr_acq is a binary semaphore. When two or more
+acquirers are blocked, the extra gives fail with errQUEUE_FULL, so all
+but one waiter stay blocked forever. They are still counted in
+acquired_count, so every later mmap_lock_freeze() (any flash
+erase/write) also blocks forever.
+
+Create semphr_acq as a counting semaphore so every give is kept.
+
+Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
+
+Closes https://github.com/espressif/esp-idf/pull/19351
+
+Upstream: e5a93db8b8d (release/v6.1)
+---
+ components/spi_flash/flash_mmap.c | 5 ++++-
+ 1 file changed, 4 insertions(+), 1 deletion(-)
+
+diff --git a/components/spi_flash/flash_mmap.c b/components/spi_flash/flash_mmap.c
+index 3ac89b5dde8..226873b2fca 100644
+--- a/components/spi_flash/flash_mmap.c
++++ b/components/spi_flash/flash_mmap.c
+@@ -5,6 +5,7 @@
+  */
+ 
+ #include <stdlib.h>
++#include <limits.h>
+ #include <assert.h>
+ #include <string.h>
+ #include <stdio.h>
+@@ -86,7 +87,9 @@ static esp_err_t mmap_lock_init(void)
+         goto err;
+     }
+ 
+-    s_mmap_lock.semphr_acq = xSemaphoreCreateBinary();
++    // Counting, not binary: mmap_lock_unfreeze() gives once per waiting acquirer
++    // and a binary semaphore would drop all but one of those wake-ups.
++    s_mmap_lock.semphr_acq = xSemaphoreCreateCounting(INT_MAX, 0);
+     if (s_mmap_lock.semphr_acq == NULL) {
+         ret = ESP_ERR_NO_MEM;
+         goto err;
