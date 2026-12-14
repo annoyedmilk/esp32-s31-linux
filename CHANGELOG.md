@@ -12,9 +12,12 @@ Each version, newest first. The update notes come first in each version.
   deleted file stops its service: copy it from the image again.
 - Update: `nft -i` is not in the image. The other `nft` commands do not
   change.
-- Linux 7.3.8, with Bluetooth security fixes (L2CAP, SMP, the link keys),
+- Linux 7.3.9, with Bluetooth security fixes (L2CAP, SMP, the link keys),
   fixes in netfilter, cfg80211 and mac80211, and a fix of the RISC-V task
   switch: a task could keep the user memory access of the previous task.
+  A kernel for one CPU, as this one, could lose a write to a mapped file
+  during writeback; 7.3.9 fixes it, with fixes for swap, the USB host
+  (DWC2) and USB storage.
 - Buildroot 2026.11, with OpenSSL 3.5 LTS in place of 3.6 (at its end of
   life), BlueZ 5.87 and security fixes for musl, libcurl, iperf3, expat,
   GLib and zlib.
