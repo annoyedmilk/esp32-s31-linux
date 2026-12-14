@@ -1,0 +1,126 @@
+#!/bin/sh
+# SPDX-License-Identifier: MIT
+# The Buildroot steps of one board.  The Makefile runs this where Buildroot
+# runs: on a Linux host directly, on macOS in the build container.
+#
+#   BOARD=korvo1 scripts/buildroot.sh COMMAND
+#
+#   rootfs        kernel, userspace and images, then copy them to build/BOARD
+#   kernel        only the kernel
+#   kernel-check  dry-run linux/patches on a pristine tree
+#   defconfigs    only write br2-external/configs/
+#   vmlinux       copy vmlinux to build/BOARD
+#   clean         remove the Buildroot output of the board
+#   other         a Buildroot target: menuconfig, linux-menuconfig, legal-info
+#
+# BR is the directory of the outputs (BR/BOARD) and the downloads (BR/dl).
+set -eu
+
+work=$(cd "$(dirname "$0")/.." && pwd)
+board=${BOARD:?set BOARD}
+: "${BR:=$work/build/br}"
+# GCC needs approximately 1 GB for each job: with more jobs, OOM killed cc1plus.
+: "${BR_JOBS:=5}"
+out=$BR/$board
+ext=$work/br2-external
+linux_version=$(sed -n 's/^BR2_LINUX_KERNEL_CUSTOM_VERSION_VALUE="\(.*\)"/\1/p' \
+	"$ext/board/esp32s31/defconfig/common.fragment")
+
+br() {
+	make -C "$work/external/buildroot" --no-print-directory O="$out" \
+		BR2_EXTERNAL="$ext" BR2_DL_DIR="$BR/dl" BR2_JLEVEL="$BR_JOBS" "$@"
+}
+
+# The fragments in git are the reference.  Each build applies them again.
+configure() {
+	"$work/scripts/mkdefconfigs.sh" "$board"
+	br "${board}_defconfig"
+}
+
+# Buildroot ignores changes to linux/ after the extract: hash, then dirclean.
+kernel_sync() {
+	sum=$({
+		find "$work/linux" -type f ! -name '._*' | sort | xargs cat
+		cat "$ext"/board/esp32s31/linux* "$ext/configs/${board}_defconfig" \
+			"$work"/shared/*.h "$ext"/package/esp-hosted-linux/* \
+			"$work"/external/esp-hosted-linux/host/*.c \
+			"$work"/external/esp-hosted-linux/host/include/*.h
+	} | sha256sum | cut -d' ' -f1)
+	stamp=$out/.esp32s31-kernel-inputs
+	if [ "$(cat "$stamp" 2>/dev/null)" != "$sum" ]; then
+		echo "kernel sources or config changed: extracting the kernel again"
+		br linux-dirclean linux-headers-dirclean esp-hosted-linux-dirclean
+	fi
+	echo "$sum" >"$stamp"
+}
+
+# Buildroot copies a local package (tools/) again only at its rebuild
+# target: name it for each tool that the board has.
+tools() {
+	for p in ble-ha esp32s31-pinctrl thread-relay; do
+		if grep -q "^BR2_PACKAGE_$(echo "$p" | tr a-z- A-Z_)=y" "$out/.config"; then
+			echo "$p-rebuild"
+		fi
+	done
+}
+
+copy() {
+	"$work/scripts/copy-images.sh" "$out/images" "$work/build/$board"
+}
+
+case ${1:?usage: $0 COMMAND} in
+rootfs)
+	configure
+	kernel_sync
+	# shellcheck disable=SC2046
+	br $(tools) all
+	copy
+	;;
+# The images do not contain the kernel, so "all" would only write the disk
+# image again.
+kernel)
+	configure
+	kernel_sync
+	br linux-rebuild
+	"$ext/board/esp32s31/mklinuxsize.py" "$out/images/Image" "$out/images/linux.size"
+	copy
+	;;
+# At zero fuzz, and with GNU patch: the macOS patch is lenient.
+kernel-check)
+	tarball=$BR/dl/linux/linux-$linux_version.tar.xz
+	if [ ! -f "$tarball" ]; then
+		configure >/dev/null
+		br linux-source >/dev/null
+	fi
+	rm -rf "$BR/check"
+	mkdir -p "$BR/check"
+	tar -xf "$tarball" --strip-components=1 -C "$BR/check"
+	fail=0
+	for p in "$work"/linux/patches/*.patch; do
+		printf '%-50s ' "${p##*/}"
+		if patch -d "$BR/check" -p1 -F0 -s -f <"$p" >/dev/null 2>&1; then
+			echo applies
+		else
+			echo FAILS
+			fail=1
+		fi
+	done
+	rm -rf "$BR/check"
+	exit $fail
+	;;
+defconfigs)
+	"$work/scripts/mkdefconfigs.sh"
+	;;
+# vmlinux has 100 MB of DWARF, so copy it only when GDB needs it.
+vmlinux)
+	cp "$out/build/linux-$linux_version/vmlinux" "$work/build/$board/"
+	;;
+# The downloads stay.
+clean)
+	rm -rf "$out"
+	;;
+*)
+	configure
+	br "$@"
+	;;
+esac

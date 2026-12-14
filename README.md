@@ -303,21 +303,23 @@ scripts.
 
 ## Build from source
 
-On a macOS host, the build needs:
+The build runs on a macOS or a Linux host. It needs:
 
-- Homebrew and GNU make (`brew install make`).
+- GNU make (on macOS: `brew install make`).
 - ESP-IDF at `~/esp/esp-idf`, at the commit in `bootloader/esp-idf.version`,
   with the `riscv32-esp-elf` toolchain, the ESP-Hosted patches and the
   backports (`make bootloader` gives the command).
 - esptool at the version in `bootloader/esptool.version`, in the Python
   environment of ESP-IDF (`make check` gives the command).
-- The Apple `container` CLI. Buildroot does not run on macOS: it runs in the
-  Debian image from `container/Containerfile`. Run `container system start`
-  first.
+- On macOS, the Apple `container` CLI. Buildroot does not run on macOS: it
+  runs in the Debian image from `container/Containerfile`. Run
+  `container system start`, then `make container-image`.
+- On Linux, the Buildroot host packages. Buildroot runs directly, with its
+  output in `build/br/`. `scripts/ci-setup.sh` installs the packages and
+  ESP-IDF on Ubuntu 24.04.
 
 ```sh
 git submodule update --init --recursive
-make container-image
 make check
 make ports
 make build   BOARD=korvo1
@@ -327,14 +329,17 @@ make monitor BOARD=korvo1 SERIAL_PORT=/dev/cu.usbserial-XXXX
 
 - `BOARD` selects the build for each target: `esp32s31` (the default),
   `coreboard1` or `korvo1`. The output goes to `build/<board>/`.
-- `make build` builds the loader and OpenSBI on the Mac, and the kernel, the
-  rootfs and the disk images in the container.
+- `make build` builds the loader and OpenSBI on the host, and the kernel,
+  the rootfs and the disk images with Buildroot (on macOS in the container).
+  For `korvo1` and `coreboard1`, the disk image is
+  `build/<board>/buildroot/sdcard.img`.
 - `make monitor` resets the board, waits for the banner, then stays open as
   a terminal. Push `Ctrl-]` to exit. Set `RESET_PORT` if the RTS line of
   `SERIAL_PORT` cannot reset the board.
 - `make sdwrite SD_DISK=/dev/diskN` writes the disk image to a card or a
   stick. `make sdpart` lays out a large disk. `make sdroot` writes only the
   root partition, for an update. These targets erase data and ask first.
+  They need macOS: on Linux, write `sdcard.img` with `dd`.
 - `make rootfs-clean BOARD=...` removes the Buildroot output of a board, for
   a build from the start.
 - `scripts/reset-monitor.py --port PORT --no-reset --success-pattern ""
@@ -347,19 +352,10 @@ make monitor BOARD=korvo1 SERIAL_PORT=/dev/cu.usbserial-XXXX
   prints the time from the reset to the banner. Stop the server to flash.
 - Files in `local-overlay/` go into the root of all builds. git ignores
   them.
+- `make lint` checks the shell scripts, the defconfig fragments and the
+  tools, and `make kernel-check` applies the kernel patches to a pristine
+  tree. They need no ESP-IDF, and CI runs them for each push.
 - `make help` shows the targets.
-
-On a Linux host, Buildroot runs without a container:
-
-```sh
-BOARD=korvo1 scripts/ci-build.sh
-```
-
-It needs ESP-IDF at `$IDF_PATH` (default `~/esp/esp-idf`), at the commit
-in `bootloader/esp-idf.version`, patched with `scripts/patch-esp-idf.sh`
-and with its tools installed, and the Buildroot host packages. The flash
-images go to `build/<board>/`. For `korvo1` and `coreboard1`, the disk
-image is `build/<board>/buildroot/sdcard.img`.
 
 ## License
 

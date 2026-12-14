@@ -79,12 +79,12 @@ jobs:
       - name: Cache the Buildroot downloads
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          path: build/br-dl
-          key: br-dl-${{ matrix.board }}-${{ hashFiles(format('br2-external/configs/{0}_defconfig', matrix.board), '.gitmodules') }}
+          path: build/br/dl
+          key: br-dl-${{ matrix.board }}-${{ hashFiles('br2-external/board/esp32s31/defconfig/*', '.gitmodules') }}
           restore-keys: br-dl-${{ matrix.board }}-
 
       - name: Build
-        run: BOARD=${{ matrix.board }} scripts/ci-build.sh
+        run: make build BOARD=${{ matrix.board }}
 
       - name: Package
         run: |

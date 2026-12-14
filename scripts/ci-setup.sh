@@ -1,7 +1,7 @@
 #!/bin/sh
 # SPDX-License-Identifier: MIT
-# Install the host packages and ESP-IDF for scripts/ci-build.sh, on Ubuntu
-# 24.04.  The release workflow uses it.
+# Install the host packages and ESP-IDF for "make build", on Ubuntu 24.04.
+# The release workflow uses it.
 set -eu
 
 cd "$(dirname "$0")/.."

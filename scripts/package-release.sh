@@ -1,8 +1,8 @@
 #!/bin/sh
 # SPDX-License-Identifier: MIT
 # Package the build output of one board for a release: a flash bundle and,
-# for a board with a disk, a disk image.  Run after "make build" or
-# scripts/ci-build.sh for the same board.
+# for a board with a disk, a disk image.  Run after "make build" for the
+# same board.
 #
 #   scripts/package-release.sh v0.1.0 korvo1
 #
@@ -35,11 +35,11 @@ rm -rf "$stage"
 mkdir -p "$stage"
 
 # The flash regions, from the same list as "make flash".
-args=$(make -s flash-args BOARD="$board")
+args=$(scripts/flash-args.sh "$board")
 flash_args=
+# shellcheck disable=SC2086
 set -- $args
 while [ $# -ge 2 ]; do
-	test -f "$2" || { echo "missing $2: build first" >&2; exit 1; }
 	cp "$2" "$stage/"
 	flash_args="$flash_args $1 $(basename "$2")"
 	shift 2

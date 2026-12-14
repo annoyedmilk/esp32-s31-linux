@@ -270,21 +270,23 @@ mkdir -p /root/.ssh && chmod 700 /root/.ssh && echo 'ssh-ed25519 AAAA... you@hos
 
 ## 从源码构建
 
-在 macOS 主机上，构建需要：
+构建可在 macOS 或 Linux 主机上运行，需要：
 
-- Homebrew 和 GNU make（`brew install make`）。
+- GNU make（在 macOS 上：`brew install make`）。
 - ESP-IDF，位于 `~/esp/esp-idf`，检出到 `bootloader/esp-idf.version` 中的
   提交，并带有 `riscv32-esp-elf` 工具链、ESP-Hosted 补丁和向后移植补丁
   （`make bootloader` 会给出命令）。
 - esptool，版本见 `bootloader/esptool.version`，安装在 ESP-IDF 的 Python
   环境中（`make check` 会给出命令）。
-- Apple `container` CLI。Buildroot 无法在 macOS 上运行，它在
-  `container/Containerfile` 构建的 Debian 镜像中运行。请先运行
-  `container system start`。
+- 在 macOS 上，需要 Apple `container` CLI。Buildroot 无法在 macOS 上运行，
+  它在 `container/Containerfile` 构建的 Debian 镜像中运行。请先运行
+  `container system start`，再运行 `make container-image`。
+- 在 Linux 上，需要 Buildroot 的主机软件包。Buildroot 直接运行，输出位于
+  `build/br/`。`scripts/ci-setup.sh` 在 Ubuntu 24.04 上安装这些软件包和
+  ESP-IDF。
 
 ```sh
 git submodule update --init --recursive
-make container-image
 make check
 make ports
 make build   BOARD=korvo1
@@ -294,13 +296,14 @@ make monitor BOARD=korvo1 SERIAL_PORT=/dev/cu.usbserial-XXXX
 
 - `BOARD` 选择目标板的构建：`esp32s31`（默认）、`coreboard1` 或 `korvo1`。
   输出位于 `build/<board>/`。
-- `make build` 在 Mac 上构建加载程序和 OpenSBI，在容器中构建内核、rootfs
-  和磁盘镜像。
+- `make build` 在主机上构建加载程序和 OpenSBI，用 Buildroot 构建内核、rootfs
+  和磁盘镜像（在 macOS 上在容器中运行）。对于 `korvo1` 和 `coreboard1`，
+  磁盘镜像为 `build/<board>/buildroot/sdcard.img`。
 - `make monitor` 复位开发板，等待启动横幅，然后作为终端保持打开。按 `Ctrl-]`
   退出。如果 `SERIAL_PORT` 的 RTS 线无法复位开发板，请设置 `RESET_PORT`。
 - `make sdwrite SD_DISK=/dev/diskN` 将磁盘镜像写入卡或 U 盘。`make sdpart`
   为大容量磁盘分区。`make sdroot` 只写入根分区，用于更新。这些目标会擦除数据，
-  执行前会先询问。
+  执行前会先询问。它们需要 macOS：在 Linux 上请用 `dd` 写入 `sdcard.img`。
 - `make rootfs-clean BOARD=...` 删除一个开发板的 Buildroot 输出，用于从头构建。
 - `scripts/reset-monitor.py --port PORT --no-reset --success-pattern ""
   --cmd COMMAND` 在控制台上运行 shell 命令，在第一个失败的命令处停止。
@@ -309,19 +312,9 @@ make monitor BOARD=korvo1 SERIAL_PORT=/dev/cu.usbserial-XXXX
   `rfc2217://localhost:2217` 用作该脚本和 `make monitor` 的端口。开发板只在
   RTS 脉冲时复位，脚本会打印从复位到启动横幅的时间。烧录前请停止该服务。
 - `local-overlay/` 中的文件会放入所有构建的根目录。git 忽略这些文件。
+- `make lint` 检查 shell 脚本、defconfig 片段和工具，`make kernel-check`
+  把内核补丁应用到原始源码树上。它们不需要 ESP-IDF，CI 在每次推送时运行它们。
 - `make help` 显示各目标。
-
-在 Linux 主机上，Buildroot 无需容器即可运行：
-
-```sh
-BOARD=korvo1 scripts/ci-build.sh
-```
-
-它需要位于 `$IDF_PATH`（默认 `~/esp/esp-idf`）的 ESP-IDF，检出到
-`bootloader/esp-idf.version` 中的提交，用 `scripts/patch-esp-idf.sh` 打好
-补丁并安装其工具，还需要 Buildroot 的主机软件包。Flash 镜像输出到
-`build/<board>/`。对于 `korvo1` 和 `coreboard1`，磁盘镜像为
-`build/<board>/buildroot/sdcard.img`。
 
 ## 许可证
 

@@ -7,13 +7,14 @@ $(error BOARD must be esp32s31, coreboard1 or korvo1, not "$(BOARD)")
 endif
 
 # The version of the images: the tag of a release, else the commit.  CI sets
-# it once for each job.  The container and idf.py get it as an argument.
+# it once for each job.  Buildroot and idf.py get it from the environment.
 ESP32S31_VERSION ?= $(shell git describe --always --dirty)
 ESP32S31_VERSION := $(ESP32S31_VERSION)
 export ESP32S31_VERSION
 
 BUILD_DIR := build/$(BOARD)
 LOG_DIR := logs
+HOST_OS := $(shell uname -s)
 
 IDF_PATH ?= $(HOME)/esp/esp-idf
 IDF_TOOLS_PATH ?= $(HOME)/.espressif
@@ -48,42 +49,35 @@ FB_UNCACHED := $(shell grep -q '^CONFIG_ESP_CONSOLE_SECONDARY_NONE=y' \
 # The LCD uses the USB Serial/JTAG pins: the USB console only without the LCD.
 USB_CONSOLE := $(if $(filter 1,$(FB_UNCACHED)),0,1)
 
-# Buildroot runs in a container.  Its output is in a volume: virtiofs is slow.
-BR_DIR := external/buildroot
+# Buildroot runs on Linux: on macOS in a container, with its output in a
+# volume (virtiofs is slow).  scripts/buildroot.sh has the steps.
 BR_IMAGE ?= esp32s31-buildroot:trixie
 BR_VOLUME ?= esp32s31-br
 BR_VOLUME_SIZE ?= 60G
-BR_DEFCONFIG := $(BOARD)_defconfig
-# The kernel release that Buildroot builds and that kernel-check uses.
-LINUX_VERSION := $(shell sed -n 's/^BR2_LINUX_KERNEL_CUSTOM_VERSION_VALUE="\(.*\)"/\1/p' \
-	br2-external/configs/$(BR_DEFCONFIG))
 # With 8G on an 8 GB Mac, macOS swapped during a build.
 BR_MEMORY ?= 6G
+# The disk images of the board, copied from the Buildroot output.
 BR_OUT := $(BUILD_DIR)/buildroot
 # GCC needs approximately 1 GB for each job: with more jobs, OOM killed cc1plus.
 BR_JOBS ?= 5
-BR_O := /br/$(BOARD)
-BR_MAKE := make O=$(BR_O) BR2_EXTERNAL=/work/br2-external BR2_DL_DIR=/br/dl \
-	BR2_JLEVEL=$(BR_JOBS)
+export BOARD BR_JOBS
+ifeq ($(HOST_OS),Darwin)
 CONTAINER ?= $(shell command -v container 2>/dev/null)
-BR_RUN = "$(CONTAINER)" run --rm --cpus $(JOBS) --memory $(BR_MEMORY) \
-	--uid $(shell id -u) --gid $(shell id -g) -e HOME=/br/home \
+# $(1): more options of "container run", for a terminal.
+BUILDROOT = "$(CONTAINER)" run --rm $(1) --cpus $(JOBS) --memory $(BR_MEMORY) \
+	--uid $(shell id -u) --gid $(shell id -g) -e HOME=/br/home -e BR=/br \
+	-e BOARD=$(BOARD) -e BR_JOBS=$(BR_JOBS) \
 	-e ESP32S31_VERSION=$(ESP32S31_VERSION) \
-	-v $(BR_VOLUME):/br -v "$(CURDIR)":/work "$(BR_IMAGE)"
-# The same image without the build volume, for checks that only read files.
-BR_TOOLS = "$(CONTAINER)" run --rm --uid $(shell id -u) --gid $(shell id -g) \
-	-v "$(CURDIR)":/work "$(BR_IMAGE)"
+	-v $(BR_VOLUME):/br -v "$(CURDIR)":/work "$(BR_IMAGE)" \
+	/work/scripts/buildroot.sh
+else
+BUILDROOT = scripts/buildroot.sh
+endif
 
-# The partition table of the board: field 4 is the offset, field 5 the size.
-PARTITIONS := bootloader/partitions-$(BOARD).csv
-part_field = $(shell awk -F'[ ,]+' '$$1 == "$(1)" { print $$$(2) }' $(PARTITIONS))
-
-# The squashfs root in the flash: empty on a board with its root on a disk.
-ROOT_OFFSET := $(call part_field,rootfs,4)
 SD_DISK ?=
-SD_RAW = $(subst /dev/disk,/dev/rdisk,$(SD_DISK))
 # The FAT partition of sdpart, not below 4G.  The root gets the rest minus swap.
 SD_DATA_SIZE ?= 28G
+export SD_DATA_SIZE
 
 FLASH_PORT ?=
 SERIAL_PORT ?=
@@ -92,102 +86,87 @@ BAUD ?= 115200
 BOOT_TIMEOUT ?= 300
 OPENOCD_CFG ?= openocd/esp32s31-linux.cfg
 
-BOOTLOADER_OFFSET := 0x2000
-PARTITION_TABLE_OFFSET := 0x8000
-APP_OFFSET := $(call part_field,factory,4)
-OPENSBI_OFFSET := $(call part_field,opensbi,4)
-LINUX_OFFSET := $(call part_field,linux,4)
-LINUX_SIZE := $(call part_field,linux,5)
-# The last sector of the kernel partition, with the size manifest at its end.
-LINUX_SIZE_OFFSET := $(shell printf '0x%x' $$(( $(LINUX_OFFSET) + $(LINUX_SIZE) - 4096 )))
-
 .DEFAULT_GOAL := help
 
-.PHONY: help version check ports build bootloader opensbi kernel defconfigs \
-	kernel-check kernel-clean kernel-vmlinux kernel-menuconfig \
-	kernel-saveconfig \
-	container-image \
-	br-volume br-artifacts rootfs rootfs-clean rootfs-menuconfig sdcard sdpart \
-	sdwrite sdroot flash flash-args monitor openocd clean
+.PHONY: help version check lint ports build bootloader opensbi kernel \
+	defconfigs kernel-check kernel-clean kernel-vmlinux kernel-menuconfig \
+	kernel-saveconfig container-image br-volume rootfs rootfs-clean \
+	rootfs-menuconfig sdcard sdpart sdwrite sdroot flash flash-args \
+	monitor openocd clean
 
+# The text after "##" of each target, and the lines that start with "##".
 help:
-	@printf '%s\n' \
-		'ESP32-S31 Linux (macOS host)' \
-		'' \
-		'  make check                         verify host tools and submodules' \
-		'  make version                       print the version of the images' \
-		'  make ports                         list connected serial devices' \
-		'  make build                         build loader, OpenSBI, Linux, rootfs' \
-		'  make flash FLASH_PORT=/dev/cu.X    build and flash the complete image' \
-		'  make monitor SERIAL_PORT=/dev/cu.X open the Linux UART terminal' \
-		'  make openocd                       start JTAG via GPIO33/34 USB breakout' \
-		'  make clean                         remove generated build output' \
-		'' \
-		'Component targets, each buildable on its own:' \
-		'' \
-		'  make bootloader                    ESP-IDF loader application' \
-		'  make opensbi                       patched OpenSBI fw_jump' \
-		'  make rootfs                        Buildroot: kernel, userspace, images' \
-		'  make rootfs-clean                  remove the Buildroot output of BOARD' \
-		'' \
-		'Kernel, which Buildroot builds from a stock release:' \
-		'' \
-		'  make kernel                        rebuild just the kernel' \
-		'  make defconfigs                    regenerate br2-external/configs from the fragments' \
-		'  make kernel-check                  dry-run the series on a pristine tree' \
-		'  make kernel-clean                  re-extract the kernel after a patch change' \
-		'  make kernel-vmlinux                fetch vmlinux from the build volume for GDB' \
-		'  make kernel-menuconfig             configure the kernel' \
-		'  make kernel-saveconfig             write linux.config back (BOARD=korvo1)' \
-		'' \
-		'Disk (the card or the USB stick), once it is in the Mac' \
-		'(see: diskutil list external):' \
-		'' \
-		'  make sdcard                        disk image for a fresh disk' \
-		'  make sdpart  SD_DISK=/dev/diskN   lay out a large disk (ERASES it)' \
-		'  make sdwrite SD_DISK=/dev/diskN   write the whole disk image (ERASES it)' \
-		'  make sdroot  SD_DISK=/dev/diskN   rewrite only the root partition' \
-		'' \
-		'Buildroot host container (it cannot build on macOS):' \
-		'' \
-		'  make container-image               build the Debian build image' \
-		'  make rootfs-menuconfig             explore the Buildroot configuration' \
-		'' \
-		'FLASH_PORT is the esptool target: the native USB Serial/JTAG' \
-		'(/dev/cu.usbmodem*) or the CP2102N UART bridge (/dev/cu.usbserial-*).' \
-		'SERIAL_PORT is the external UART carrying the Linux console.' \
-		'RESET_PORT is a second port.  Its RTS pulse resets the board when' \
-		'SERIAL_PORT cannot.  BAUD and BOOT_TIMEOUT set the monitor.' \
-		'' \
-		'BOARD selects the board, for each target: esp32s31 (the default),' \
-		'coreboard1 or korvo1.  The output of a board goes to build/BOARD.' \
-		'On esp32s31 the rootfs is in the flash.  On korvo1 it is on the SD' \
-		'card, on coreboard1 on a USB stick.'
+	@awk -F ':.*## ' '/^##/ { print substr($$0, 4) } \
+		/^[a-z-]+:.*## / { printf "  make %-18s %s\n", $$1, $$2 }' Makefile
 
-version:
+## ESP32-S31 Linux
+##
+version: ## print the version of the images
 	@echo $(ESP32S31_VERSION)
 
-check:
-	@test "$$(uname -s)" = Darwin || { echo 'this build is supported on macOS only'; exit 1; }
+check: ## verify the host tools and the submodules
 	@test -n "$(PYTHON)" -a -x "$(PYTHON)" || { echo 'missing ESP-IDF Python environment'; exit 1; }
 	@test -n "$(ESP_RISCV_BIN)" -a -x "$(CROSS_COMPILE)gcc" || { echo 'missing Espressif RISC-V toolchain'; exit 1; }
 	@test -n "$(GMAKE)" -a -x "$(GMAKE)" || { echo 'missing GNU make'; exit 1; }
 	@test -f "$(IDF_PATH)/export.sh" || { echo 'missing ESP-IDF at $(IDF_PATH)'; exit 1; }
+ifeq ($(HOST_OS),Darwin)
 	@test -n "$(CONTAINER)" -a -x "$(CONTAINER)" || { echo 'missing the container CLI (Buildroot cannot build on macOS)'; exit 1; }
 	@"$(CONTAINER)" system status >/dev/null 2>&1 || { echo 'container services are not running: container system start'; exit 1; }
 	@"$(CONTAINER)" image inspect "$(BR_IMAGE)" >/dev/null 2>&1 || { echo 'missing the $(BR_IMAGE) image: make container-image'; exit 1; }
+endif
 	@"$(PYTHON)" -c 'import serial' || { echo 'missing pyserial in ESP-IDF Python environment'; exit 1; }
 	$(ESPTOOL_CHECK)
-	@$(BR_TOOLS) sh -c 'cd /work && scripts/mkdefconfigs.sh --check'
 	@git submodule status --recursive
 
-ports:
+# The checks of CI for each push.  They need no ESP-IDF and no long build.
+lint: ## check the scripts, the fragments and the tools (needs shellcheck)
+	@scripts/lint.sh
+
+ports: ## list the connected serial devices
 	@"$(PYTHON)" -m serial.tools.list_ports -v
 
-build: bootloader opensbi rootfs
+# flash-args.sh checks that each image fits its partition.
+build: bootloader opensbi rootfs ## build the loader, OpenSBI, Linux and the rootfs
+	@scripts/flash-args.sh $(BOARD) >/dev/null
 
+flash: build ## build and flash the complete image (FLASH_PORT)
+	@test -n "$(FLASH_PORT)" || { echo 'set FLASH_PORT=/dev/cu.<flash-port>'; exit 1; }
+	$(ESPTOOL_CHECK)
+	@args=$$(scripts/flash-args.sh $(BOARD)) && \
+		$(ESPTOOL) --chip esp32s31 -p "$(FLASH_PORT)" -b 921600 \
+		--before default-reset --after hard-reset write-flash $$args
+
+# Offset and file of each flash region.
+flash-args:
+	@scripts/flash-args.sh $(BOARD)
+
+monitor: ## open the Linux UART terminal (SERIAL_PORT)
+	@test -n "$(SERIAL_PORT)" || { echo 'set SERIAL_PORT=/dev/cu.<external-uart>'; exit 1; }
+	@"$(PYTHON)" scripts/reset-monitor.py --port "$(SERIAL_PORT)" --baud "$(BAUD)" \
+		$(if $(RESET_PORT),--reset-port "$(RESET_PORT)",) --log-dir "$(LOG_DIR)" \
+		--timeout "$(BOOT_TIMEOUT)" --success-pattern 'ESP32-S31 Linux / Buildroot' --interactive
+
+openocd: ## start JTAG via the GPIO33/34 USB breakout
+	@mkdir -p "$(LOG_DIR)"
+	@openocd_bin="$$(command -v openocd 2>/dev/null || true)"; \
+	if test -z "$$openocd_bin"; then \
+		openocd_bin="$$(find "$(IDF_TOOLS_PATH)/tools/openocd-esp32" \
+			\( -path '*/bin/openocd' -o -path '*/bin/openocd.exe' \) \
+			-type f 2>/dev/null | sort | tail -n 1)"; \
+	fi; \
+	test -n "$$openocd_bin" || { echo 'missing OpenOCD'; exit 1; }; \
+	exec "$$openocd_bin" -c 'set ESP_RTOS none' -f "$(OPENOCD_CFG)" \
+		-l "$(LOG_DIR)/$$(date +%Y%m%d-%H%M%S)-openocd.log"
+
+# The output of Buildroot stays: make rootfs-clean.
+clean: ## remove the build output of BOARD, but not that of Buildroot
+	@rm -rf "$(BUILD_DIR)"
+
+##
+## Component targets, each buildable on its own:
+##
 # idf.py ignores a changed sdkconfig.defaults.  Here the defaults have priority.
-bootloader:
+bootloader: ## the ESP-IDF loader application
 	@for f in bootloader/sdkconfig.defaults bootloader/sdkconfig.defaults.$(BOARD); do \
 		if test -f $(BUILD_DIR)/sdkconfig && test $$f -nt $(BUILD_DIR)/sdkconfig; then \
 			echo "$$f changed; regenerating $(BUILD_DIR)/sdkconfig"; \
@@ -213,7 +192,7 @@ bootloader:
 		-D SDKCONFIG_DEFAULTS="$(SDKCONFIG_DEFAULTS)" \
 		-D PROJECT_VER="$(ESP32S31_VERSION)" build
 
-opensbi:
+opensbi: ## the patched OpenSBI fw_jump
 	@rm -rf "$(OPENSBI_SRC)"
 	@mkdir -p "$(OPENSBI_SRC)"
 	@cp -R "$(OPENSBI_DIR)"/* "$(OPENSBI_SRC)/"
@@ -231,222 +210,87 @@ opensbi:
 	@cp "$(OPENSBI_OUT)/platform/esp32s31/firmware/fw_jump.elf" "$(BUILD_DIR)/opensbi.elf"
 	@cp "$(OPENSBI_OUT)/platform/esp32s31/firmware/fw_jump.bin" "$(BUILD_DIR)/opensbi.bin"
 
-# From the common fragment, the root fragment and the fragment of each board.
-defconfigs:
-	@$(BR_TOOLS) sh -c 'cd /work && scripts/mkdefconfigs.sh'
+rootfs: br-volume ## Buildroot: the kernel, the userspace and the images
+	@$(BUILDROOT) rootfs
 
-# Dry-run the series at zero fuzz in the container: the macOS patch is lenient.
-kernel-check: br-volume
-	@$(BR_RUN) sh -c 'set -e; \
-		cd /work/$(BR_DIR); \
-		test -f /br/dl/linux/linux-$(LINUX_VERSION).tar.xz || { \
-			$(BR_MAKE) $(BR_DEFCONFIG) >/dev/null; \
-			$(BR_MAKE) linux-source >/dev/null; }; \
-		rm -rf /br/check && mkdir -p /br/check; \
-		tar -xf /br/dl/linux/linux-$(LINUX_VERSION).tar.xz \
-			--strip-components=1 -C /br/check; \
-		cd /br/check; fail=0; \
-		for p in /work/linux/patches/*.patch; do \
-			printf "%-50s " "$$(basename $$p)"; \
-			if patch -p1 -F0 -s -f < "$$p" >/dev/null 2>&1; \
-				then echo applies; else echo FAILS; fail=1; fi; \
-		done; rm -rf /br/check; exit $$fail'
+rootfs-clean: br-volume ## remove the Buildroot output of BOARD
+	@$(BUILDROOT) clean
 
-# Buildroot ignores changes to linux/ after the extract: hash, then dirclean.
-KERNEL_SYNC = sum=$$({ find /work/linux -type f ! -name ._\* | sort | xargs cat; \
-		cat /work/br2-external/board/esp32s31/linux* \
-		/work/br2-external/configs/$(BR_DEFCONFIG) \
-		/work/shared/*.h /work/br2-external/package/esp-hosted-linux/* \
-		/work/external/esp-hosted-linux/host/*.c \
-		/work/external/esp-hosted-linux/host/include/*.h; } | \
-		sha256sum | cut -d" " -f1); \
-	stamp=$(BR_O)/.esp32s31-kernel-inputs; \
-	if test -f $(BR_O)/.config && \
-		test "$$(cat $$stamp 2>/dev/null)" != "$$sum"; then \
-		echo "kernel sources or config changed: extracting the kernel again"; \
-		$(BR_MAKE) linux-dirclean linux-headers-dirclean \
-			esp-hosted-linux-dirclean; \
-	fi; \
-	mkdir -p $(BR_O); echo "$$sum" > $$stamp
+##
+## Kernel, which Buildroot builds from a stock release:
+##
+kernel: br-volume ## rebuild only the kernel
+	@$(BUILDROOT) kernel
 
-# Buildroot copies a local package (tools/) only at its first build: when a
-# source of a tool changes, build the tools again.
-TOOLS_SYNC = sum=$$(find /work/tools \( -name '*.[ch]' -o -name Makefile \) \
-		! -name ._\* | sort | xargs cat | sha256sum | cut -d" " -f1); \
-	stamp=$(BR_O)/.esp32s31-tools-inputs; \
-	if test -f $(BR_O)/.config && \
-		test "$$(cat $$stamp 2>/dev/null)" != "$$sum"; then \
-		echo "tools changed: building them again"; \
-		$(BR_MAKE) ble-ha-dirclean esp32s31-pinctrl-dirclean \
-			thread-relay-dirclean; \
-	fi; \
-	echo "$$sum" > $$stamp
-
-# Only the kernel: the images do not contain it, so "all" would only write
-# the card image again.  The defconfig first, as in rootfs.
-kernel: br-volume
-	@$(BR_RUN) sh -c 'set -e; cd /work/$(BR_DIR); \
-		$(BR_MAKE) $(BR_DEFCONFIG); $(KERNEL_SYNC); \
-		$(BR_MAKE) linux-rebuild; \
-		/work/br2-external/board/esp32s31/mklinuxsize.py \
-			$(BR_O)/images/Image $(BR_O)/images/linux.size'
-	@$(MAKE) --no-print-directory br-artifacts
+kernel-check: br-volume ## dry-run the patch series on a pristine tree
+	@$(BUILDROOT) kernel-check
 
 # By hand.  make kernel and make rootfs do this when the kernel inputs change.
-kernel-clean: br-volume
-	@$(BR_RUN) sh -c 'cd /work/$(BR_DIR); $(BR_MAKE) linux-dirclean linux-headers-dirclean'
+kernel-clean: br-volume ## extract the kernel again
+	@$(BUILDROOT) linux-dirclean linux-headers-dirclean
 
-# vmlinux has 100 MB of DWARF, so copy it only when GDB needs it.
-kernel-vmlinux: br-volume
-	@$(BR_RUN) sh -c 'cp $(BR_O)/build/linux-$(LINUX_VERSION)/vmlinux /work/$(BUILD_DIR)/'
+kernel-vmlinux: br-volume ## fetch vmlinux from the Buildroot output for GDB
+	@$(BUILDROOT) vmlinux
 	@ls -l "$(BUILD_DIR)/vmlinux"
 
-kernel-menuconfig: br-volume
-	@$(BR_RUN) -i -t sh -c 'cd /work/$(BR_DIR) && $(BR_MAKE) linux-menuconfig'
+kernel-menuconfig: br-volume ## configure the kernel
+	@$(call BUILDROOT,-i -t) linux-menuconfig
 
-kernel-saveconfig: br-volume
-	@$(BR_RUN) sh -c 'cd /work/$(BR_DIR) && $(BR_MAKE) linux-update-defconfig'
+kernel-saveconfig: br-volume ## write linux.config back (BOARD=korvo1)
+	@$(BUILDROOT) linux-update-defconfig
 	@git diff --stat -- br2-external/board/esp32s31/linux.config
 
-container-image:
+##
+## Buildroot (on macOS, it runs in a container):
+##
+container-image: ## build the Debian build image (macOS only)
 	@test -n "$(CONTAINER)" || { echo 'missing the container CLI'; exit 1; }
 	@"$(CONTAINER)" build -t "$(BR_IMAGE)" container
 
 # Buildroot must not run as root, so give the volume to the user one time.
 br-volume:
+ifeq ($(HOST_OS),Darwin)
 	@test -n "$(CONTAINER)" || { echo 'missing the container CLI'; exit 1; }
 	@"$(CONTAINER)" volume inspect "$(BR_VOLUME)" >/dev/null 2>&1 || { \
 		echo "creating the $(BR_VOLUME) volume ($(BR_VOLUME_SIZE))"; \
 		"$(CONTAINER)" volume create -s $(BR_VOLUME_SIZE) "$(BR_VOLUME)"; \
 		"$(CONTAINER)" run --rm --uid 0 --gid 0 -v $(BR_VOLUME):/br "$(BR_IMAGE)" \
 			chown -R $(shell id -u):$(shell id -g) /br; }
+endif
 
-# The defconfig in git is the reference.  Each build applies it again.
-rootfs: br-volume
-	@$(BR_RUN) sh -c 'set -e; \
-		cd /work/$(BR_DIR); \
-		$(BR_MAKE) $(BR_DEFCONFIG); \
-		$(KERNEL_SYNC); \
-		$(TOOLS_SYNC); \
-		$(BR_MAKE)'
-	@$(MAKE) --no-print-directory br-artifacts
+rootfs-menuconfig: br-volume ## explore the Buildroot configuration
+	@$(call BUILDROOT,-i -t) menuconfig
 
-# Copy the images to flash and to write from the volume to build/BOARD.
-# linux.size is the last flash sector of the linux partition, with the
-# manifest in its last 12 bytes (mklinuxsize.py).
-br-artifacts:
-	@$(BR_RUN) /work/scripts/copy-images.sh $(BR_O)/images /work/$(BUILD_DIR) \
-		/work/$(PARTITIONS)
+# Buildroot finds a board as <board>_defconfig there.  git ignores the files.
+defconfigs: br-volume ## write br2-external/configs from the fragments
+	@$(BUILDROOT) defconfigs
 
-# The downloads in the volume stay.
-rootfs-clean: br-volume
-	@$(BR_RUN) rm -rf $(BR_O)
-
-rootfs-menuconfig: br-volume
-	@$(BR_RUN) -i -t sh -c 'cd /work/$(BR_DIR) && $(BR_MAKE) $(BR_DEFCONFIG) && $(BR_MAKE) menuconfig'
-
-sdcard: rootfs
+##
+## Disk (the card or the USB stick), once it is in the Mac
+## (see: diskutil list external):
+##
+sdcard: rootfs ## disk image for a fresh disk
 	@test -f "$(BR_OUT)/sdcard.img" || { \
 		echo 'Buildroot produced no sdcard.img; check post-image.sh'; exit 1; }
 	@ls -l "$(BR_OUT)/sdcard.img"
 
-# Stop unless SD_DISK is a whole disk: dd to a bare diskN writes a file.
-SD_DISK_REQUIRED = @echo "$(SD_DISK)" | grep -Eqx '/dev/disk[0-9]+' || { \
-	echo 'set SD_DISK=/dev/diskN (see: diskutil list external)'; exit 1; }
-# Stop if the user does not type $(1).
-SD_CONFIRM = @read -r -p 'Type $(1) to continue: ' reply; \
-	test "$$reply" = $(1) || { echo aborted; exit 1; }
-SD_SHOW = @diskutil info "$(SD_DISK)" | grep -E 'Device Node|Media Name|Disk Size|Removable Media'
+sdpart: ## lay out a large disk (ERASES SD_DISK=/dev/diskN)
+	@scripts/macos-disk.sh part "$(SD_DISK)" $(BR_OUT)
 
-# For a disk larger than the image.  64 KiB clusters, for fsck.fat: 4G or more.
-sdpart:
-	$(SD_DISK_REQUIRED)
-	$(SD_SHOW)
-	@echo "This ERASES $(SD_DISK) and everything on it."
-	$(call SD_CONFIRM,ERASE)
-	@diskutil unmountDisk "$(SD_DISK)"
-	@diskutil partitionDisk "$(SD_DISK)" MBR \
-		"MS-DOS FAT32" ESP32S31 $(SD_DATA_SIZE) "MS-DOS FAT32" ROOTFS R \
-		"MS-DOS FAT32" SWAP 64M
-	@diskutil unmountDisk "$(SD_DISK)"
-	@sudo newfs_msdos -F 32 -c 128 -v ESP32S31 "$(SD_RAW)s1"
-# As genimage.cfg: signature, 0x83 (macOS skips p2), 0x82 (S05swap.sh uses p3).
-	@sudo sh -c 'dd if="$(SD_RAW)" of="$(BUILD_DIR)/mbr.bin" bs=512 count=1 && \
-		printf "\\x31\\x33\\x53\\x45" | dd of="$(BUILD_DIR)/mbr.bin" bs=1 seek=440 conv=notrunc && \
-		printf "\\x83" | dd of="$(BUILD_DIR)/mbr.bin" bs=1 seek=466 conv=notrunc && \
-		printf "\\x82" | dd of="$(BUILD_DIR)/mbr.bin" bs=1 seek=482 conv=notrunc && \
-		dd if="$(BUILD_DIR)/mbr.bin" of="$(SD_RAW)" bs=512 count=1' \
-		|| echo 'warning: MBR unchanged; no disk swap, and the CoreBoard-1 does not boot'
-	@rm -f "$(BUILD_DIR)/mbr.bin"
-	@diskutil list "$(SD_DISK)"
-	@echo 'now: make sdroot SD_DISK=$(SD_DISK)'
+sdwrite: ## write the whole disk image (ERASES SD_DISK=/dev/diskN)
+	@scripts/macos-disk.sh write "$(SD_DISK)" $(BR_OUT)
 
-# Erases the disk.  On a large disk, the space after p3 is not used.
-sdwrite:
-	$(SD_DISK_REQUIRED)
-	@test -f "$(BR_OUT)/sdcard.img" || { echo 'no $(BR_OUT)/sdcard.img; run make sdcard'; exit 1; }
-	$(SD_SHOW)
-	@echo "This ERASES $(SD_DISK) and everything on it."
-	$(call SD_CONFIRM,ERASE)
-	@diskutil unmountDisk "$(SD_DISK)"
-	@sudo dd if="$(BR_OUT)/sdcard.img" of="$(SD_RAW)" bs=4m
-	@sync
-	@diskutil eject "$(SD_DISK)"
+sdroot: ## rewrite only the root partition of SD_DISK=/dev/diskN
+	@scripts/macos-disk.sh root "$(SD_DISK)" $(BR_OUT)
 
-# For updates: does not change the data partition or the partition sizes.
-sdroot:
-	$(SD_DISK_REQUIRED)
-	@test -f "$(BR_OUT)/rootfs.ext2" || { echo 'no $(BR_OUT)/rootfs.ext2; run make rootfs'; exit 1; }
-	@test -e "$(SD_DISK)s2" || { \
-		echo '$(SD_DISK)s2 does not exist; run make sdpart first'; exit 1; }
-	@part=$$(diskutil info -plist "$(SD_DISK)s2" | plutil -extract TotalSize raw -) && \
-		test "$$part" -ge $$(stat -f %z "$(BR_OUT)/rootfs.ext2") || { \
-		echo '$(SD_DISK)s2 is smaller than rootfs.ext2; run make sdpart or sdwrite'; exit 1; }
-	$(SD_SHOW)
-	@echo "This overwrites the root partition $(SD_DISK)s2."
-	$(call SD_CONFIRM,WRITE)
-	@diskutil unmountDisk "$(SD_DISK)"
-	@sudo dd if="$(BR_OUT)/rootfs.ext2" of="$(SD_RAW)s2" bs=4m
-	@sync
-	@diskutil eject "$(SD_DISK)"
-
-# Offset and file of each flash region.  package-release.sh reads flash-args.
-FLASH_IMAGES = \
-	$(BOOTLOADER_OFFSET) $(BUILD_DIR)/bootloader/bootloader/bootloader.bin \
-	$(PARTITION_TABLE_OFFSET) $(BUILD_DIR)/bootloader/partition_table/partition-table.bin \
-	$(APP_OFFSET) $(BUILD_DIR)/bootloader/s31-linux-loader.bin \
-	$(OPENSBI_OFFSET) $(BUILD_DIR)/opensbi.bin \
-	$(LINUX_OFFSET) $(BUILD_DIR)/Image \
-	$(LINUX_SIZE_OFFSET) $(BUILD_DIR)/linux.size \
-	$(if $(ROOT_OFFSET),$(ROOT_OFFSET) $(BUILD_DIR)/rootfs.squashfs)
-
-flash: build
-	@test -n "$(FLASH_PORT)" || { echo 'set FLASH_PORT=/dev/cu.<flash-port>'; exit 1; }
-	$(ESPTOOL_CHECK)
-	@$(ESPTOOL) --chip esp32s31 -p "$(FLASH_PORT)" -b 921600 \
-		--before default-reset --after hard-reset write-flash $(FLASH_IMAGES)
-
-flash-args:
-	@printf '%s %s\n' $(FLASH_IMAGES)
-
-monitor:
-	@test -n "$(SERIAL_PORT)" || { echo 'set SERIAL_PORT=/dev/cu.<external-uart>'; exit 1; }
-	@"$(PYTHON)" scripts/reset-monitor.py --port "$(SERIAL_PORT)" --baud "$(BAUD)" \
-		$(if $(RESET_PORT),--reset-port "$(RESET_PORT)",) --log-dir "$(LOG_DIR)" \
-		--timeout "$(BOOT_TIMEOUT)" --success-pattern 'ESP32-S31 Linux / Buildroot' --interactive
-
-openocd:
-	@mkdir -p "$(LOG_DIR)"
-	@openocd_bin="$$(command -v openocd 2>/dev/null || true)"; \
-	if test -z "$$openocd_bin"; then \
-		openocd_bin="$$(find "$(IDF_TOOLS_PATH)/tools/openocd-esp32" \
-			\( -path '*/bin/openocd' -o -path '*/bin/openocd.exe' \) \
-			-type f 2>/dev/null | sort | tail -n 1)"; \
-	fi; \
-	test -n "$$openocd_bin" || { echo 'missing OpenOCD'; exit 1; }; \
-	exec "$$openocd_bin" -c 'set ESP_RTOS none' -f "$(OPENOCD_CFG)" \
-		-l "$(LOG_DIR)/$$(date +%Y%m%d-%H%M%S)-openocd.log"
-
-# Buildroot's output is in the volume: "container volume rm $(BR_VOLUME)".
-clean:
-	@rm -rf "$(BUILD_DIR)"
+##
+## FLASH_PORT is the esptool target: the native USB Serial/JTAG
+## (/dev/cu.usbmodem*) or the CP2102N UART bridge (/dev/cu.usbserial-*).
+## SERIAL_PORT is the external UART carrying the Linux console.
+## RESET_PORT is a second port.  Its RTS pulse resets the board when
+## SERIAL_PORT cannot.  BAUD and BOOT_TIMEOUT set the monitor.
+##
+## BOARD selects the board, for each target: esp32s31 (the default),
+## coreboard1 or korvo1.  The output of a board goes to build/BOARD.
+## On esp32s31 the rootfs is in the flash.  On korvo1 it is on the SD
+## card, on coreboard1 on a USB stick.

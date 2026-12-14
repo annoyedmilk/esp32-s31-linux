@@ -709,8 +709,8 @@ The three builds share one Buildroot base
 fragment of the board. The module alone has its root in the flash
 (`flashroot.fragment`). The Korvo-1 and the Function-CoreBoard-1 have it on
 a disk, the card or a USB stick (`diskroot.fragment`). A setting is in one
-fragment only, and `make check` fails when a defconfig
-in `br2-external/configs/` differs from its fragments.
+fragment only: the merge fails when it is in two. Each build writes the
+defconfig of its board to `br2-external/configs/`, which git ignores.
 
 | | Module alone | Function-CoreBoard-1 | Korvo-1 |
 | --- | --- | --- | --- |
@@ -785,7 +785,7 @@ boots or runs of each build on the Korvo-1.
 | Wi-Fi transport | `shared/esp32s31-hosted-shm.h` |
 | Bluetooth for Home Assistant | `tools/ble-ha/` (the proxy, Improv, an ATT server on the HCI user channel) |
 | The flash root | `bootloader/components/esp_hosted/shm_flash.c`, `linux/drivers/net/wireless/espressif/esp_hosted/esp_shm_flash.c` |
-| The boards | `bootloader/main/board_*.c`, `br2-external/board/esp32s31/defconfig/*.fragment` (`make defconfigs` makes `br2-external/configs/*_defconfig`) |
+| The boards | `bootloader/main/board_*.c`, `br2-external/board/esp32s31/defconfig/*.fragment` (each build merges them into `br2-external/configs/*_defconfig`) |
 | Pins and GPIO | `linux/drivers/pinctrl/pinctrl-esp32s31.c` (also `/dev/esp32s31-gpiomem` and the GPIO interrupts) |
 | The pinctrl tool | `tools/pinctrl/esp32s31.c` (the registers of a pin), `tools/pinctrl/pinctrl.c` (the command line) |
 | Clocks and resets | `linux/drivers/clk/clk-esp32s31.c` |

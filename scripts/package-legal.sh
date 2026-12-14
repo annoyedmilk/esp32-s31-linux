@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: MIT
 # The licences and the sources of a release, next to its images.
 #
-#   scripts/package-legal.sh collect BOARD    after scripts/ci-build.sh:
+#   scripts/package-legal.sh collect BOARD    after "make build":
 #       the legal-info of Buildroot and the licence files of the loader,
 #       in build/legal/BOARD/
 #   scripts/package-legal.sh bundle VERSION DEST    with build/legal/* of
@@ -12,9 +12,9 @@ set -eu
 
 cd "$(dirname "$0")/.."
 : "${IDF_PATH:=$HOME/esp/esp-idf}"
-# The downloads of the build, as ci-build.sh sets them.
-: "${BR_DL_DIR:=$PWD/build/br-dl}"
-export BR2_DL_DIR="$BR_DL_DIR"
+# The outputs and the downloads of Buildroot, as scripts/buildroot.sh.
+: "${BR:=$PWD/build/br}"
+export BR
 
 # Each warning of Buildroot needs a reason here, or the release stops.
 # The source bundle has Buildroot; the root LICENSE covers ble-ha and
@@ -24,9 +24,9 @@ ble-ha-local: cannot save license (BLE_HA_LICENSE_FILES not defined)
 thread-relay-local: cannot save license (THREAD_RELAY_LICENSE_FILES not defined)'
 
 collect() {
-	br=${BR_OUTPUT:-$PWD/build/br-output-$1}
+	br=$BR/$1
 	out=build/legal/$1
-	make -C external/buildroot O="$br" BR2_EXTERNAL="$PWD/br2-external" legal-info
+	BOARD=$1 scripts/buildroot.sh legal-info
 	new=$(sed -n 's/^WARNING: //p' "$br/legal-info/README" | grep -vxF "$known" || true)
 	if [ -n "$new" ]; then
 		printf 'legal-info has new warnings:\n%s\n' "$new" >&2
@@ -65,7 +65,7 @@ merge() {
 
 readme() {
 	kernel=$(sed -n 's/^BR2_LINUX_KERNEL_CUSTOM_VERSION_VALUE="\(.*\)"/\1/p' \
-		br2-external/configs/esp32s31_defconfig)
+		br2-external/board/esp32s31/defconfig/common.fragment)
 	cat <<TXT
 ESP32-S31 Linux $1: licences and sources
 
