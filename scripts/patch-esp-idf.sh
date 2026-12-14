@@ -19,6 +19,7 @@ idf() { git -C "$IDF_PATH" "$@"; }
 # Apply the series to the parent in a separate index: patches that change
 # the same function cannot be checked one by one.
 if [ "${1:-}" = --check ]; then
+	# shellcheck disable=SC2046
 	idf diff --quiet HEAD -- $(idf diff --name-only HEAD~1 HEAD)
 	GIT_INDEX_FILE=$(mktemp)
 	export GIT_INDEX_FILE

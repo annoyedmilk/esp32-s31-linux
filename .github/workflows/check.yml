@@ -1,0 +1,36 @@
+# The fast checks, for each push and pull request: the scripts, the defconfig
+# fragments, the tools, and the kernel patch series on a pristine tree.  The
+# images are built by the release workflow only.
+name: check
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Get Buildroot
+        run: git submodule update --init --depth 1 external/buildroot
+
+      - name: Install shellcheck
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends shellcheck
+
+      - name: Check the scripts, the fragments and the tools
+        run: make lint
+
+      - name: Cache the kernel tarball
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: build/br/dl/linux
+          key: linux-${{ hashFiles('br2-external/patches/linux/linux.hash') }}
+
+      - name: Apply the kernel patches to a pristine tree
+        run: make kernel-check
