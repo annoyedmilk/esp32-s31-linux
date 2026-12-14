@@ -30,6 +30,9 @@ Each version, newest first. The update notes come first in each version.
 - `/etc/os-release` has the version of the image (`IMAGE_VERSION`), and the
   loader prints the same version at boot.
 - Each release has the licence texts and the sources of its images.
+  `FLASH.txt` of a release has the first steps and a link to the README.
+- The build runs on a Linux host too, with the same `make` targets as on
+  macOS (README, "Build from source").
 - The kernel links its hot path first, so its speed does not change with
   other kernel code. A pipe round trip takes about 35 % less time than in
   v0.11.0.
