@@ -37,7 +37,7 @@ of the two boards.
    Type-C port. The USB bridge is a CP2102N on the Korvo-1 and the
    Function-CoreBoard-1. Some Function-CoreBoard-1 boards have a CH9102X.
 4. Flash: `esptool --chip esp32s31 -p PORT -b 921600 write-flash 0x0 flash.bin`
-5. Write the disk image, for example with balenaEtcher. All data on the
+5. Write the disk image, for example with [Etcher](https://etcher.io/). All data on the
    disk is lost. Korvo-1: write `*-korvo1-sdcard.img.xz` to a microSD card.
    Function-CoreBoard-1: write `*-coreboard1-usb.img.xz` to a USB stick.
    Put the disk into the board. The module alone needs no disk.

@@ -37,7 +37,7 @@ ESP ROM -> ESP-IDF 2nd stage -> loader (hart 0) -> OpenSBI (hart 1) -> Linux (ha
    Function-CoreBoard-1 的 USB 转串口芯片是 CP2102N，部分
    Function-CoreBoard-1 使用 CH9102X。
 4. 烧录：`esptool --chip esp32s31 -p PORT -b 921600 write-flash 0x0 flash.bin`
-5. 写入磁盘镜像，例如使用 balenaEtcher。磁盘上的所有数据都会丢失。
+5. 写入磁盘镜像，例如使用 [Etcher](https://etcher.io/)。磁盘上的所有数据都会丢失。
    Korvo-1：将 `*-korvo1-sdcard.img.xz` 写入 microSD 卡。
    Function-CoreBoard-1：将 `*-coreboard1-usb.img.xz` 写入 U 盘。
    然后将磁盘插入开发板。单独使用模组时不需要磁盘。

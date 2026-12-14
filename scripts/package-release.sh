@@ -57,8 +57,9 @@ disk_step=
 last=3
 if [ -n "${DISK:-}" ]; then
 	last=4
-	disk_step="3. Write the disk image to a $DISK_TEXT, for example with balenaEtcher.
-   All data on it is lost.  Then put it into the board.  With dd:
+	disk_step="3. Write the disk image to a $DISK_TEXT, for example with Etcher
+   (https://etcher.io/).  All data on it is lost.  Then put it into the
+   board.  With dd:
      xz -dc $name-$DISK.img.xz | sudo dd of=/dev/sdX bs=4M conv=fsync
 "
 fi
