@@ -1,7 +1,7 @@
 #!/bin/sh
 # SPDX-License-Identifier: MIT
 # Make br2-external/configs/<board>_defconfig from the common fragment, the
-# fragment of the root (flashroot or diskroot), and the fragment of the
+# fragment of the root (ROOT in boards/<board>.conf), and the fragment of the
 # board, in br2-external/board/esp32s31/defconfig/, with merge_config.sh of
 # Buildroot.  A setting must be in one fragment only.  git ignores the
 # defconfigs: scripts/buildroot.sh makes the one of its board at each build.
@@ -16,14 +16,14 @@ cd "$(dirname "$0")/.."
 frag=br2-external/board/esp32s31/defconfig
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
-[ $# -gt 0 ] || set -- esp32s31 coreboard1 korvo1
+# shellcheck disable=SC2046
+[ $# -gt 0 ] || set -- $(basename -s .conf boards/*.conf)
 mkdir -p br2-external/configs
 
 for board; do
-	case $board in
-	esp32s31) fragments="common flashroot $board" ;;
-	*) fragments="common diskroot $board" ;;
-	esac
+	# shellcheck source=boards/korvo1.conf
+	. "boards/$board.conf"
+	fragments="common ${ROOT}root $board"
 	files=$(for f in $fragments; do echo "$frag/$f.fragment"; done)
 	# shellcheck disable=SC2086
 	CONFIG_=BR2_ external/buildroot/support/kconfig/merge_config.sh -m -O "$tmp" \

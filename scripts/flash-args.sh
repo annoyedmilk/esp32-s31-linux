@@ -2,7 +2,8 @@
 # SPDX-License-Identifier: MIT
 # Print the flash regions of a built board, one "OFFSET FILE" in each line,
 # after a check that each file is there and fits its partition.  "make
-# flash" and scripts/package-release.sh write these regions.
+# flash" and scripts/package-release.sh write these regions.  The loader
+# reads the same partition table (bootloader/sdkconfig.defaults.BOARD).
 #
 #   scripts/flash-args.sh BOARD
 set -eu
@@ -10,11 +11,13 @@ set -eu
 cd "$(dirname "$0")/.."
 board=${1:?usage: $0 BOARD}
 build=build/$board
+# shellcheck source=boards/korvo1.conf
+. "boards/$board.conf"
 
 # NAME FIELD of the partition table: field 4 is the offset, field 5 the size.
 part() {
 	awk -F'[ ,]+' -v n="$1" -v f="$2" '$1 == n { print $f }' \
-		"bootloader/partitions-$board.csv"
+		"bootloader/partitions-${ROOT}root.csv"
 }
 
 # OFFSET FILE MAX: print the region; stop when FILE has more than MAX bytes.

@@ -50,55 +50,40 @@ echo "$flash_args" | sed 's/^ //' > "$stage/flash_args"
 flash_files=$(cat "$stage/flash_args")
 (cd "$stage" && $esptool --chip esp32s31 merge-bin -o flash.bin $flash_files)
 
-disk=sdcard
-case $board in
-korvo1)
-	title="the ESP32-S31-Korvo-1 (with the ESP32-S31-WROOM-3-N16R16V)"
-	usage="Write the card image to a microSD card (it erases the card), for example
-with balenaEtcher, or with dd on Linux or macOS:
-
-  xz -dc $name-$disk.img.xz | sudo dd of=/dev/sdX bs=4M conv=fsync" ;;
-coreboard1)
-	title="the ESP32-S31-Function-CoreBoard-1"
-	disk=usb
-	usage="Write the disk image to a USB stick (it erases the stick), for example
-with balenaEtcher, or with dd on Linux or macOS:
-
-  xz -dc $name-$disk.img.xz | sudo dd of=/dev/sdX bs=4M conv=fsync
-
-The board mounts its root from the stick with this image (disk signature
-0x45533331), so other USB disks can be connected when it starts." ;;
-esp32s31)
-	title="the ESP32-S31-WROOM-3-N16R16V module alone (UART only)"
-	usage="The full system is in the flash.  The root is writable, and the files
-stay after a reboot and after a new flash.bin.  On a new board, the first
-boot formats the data partition.  To go back to the image, run
-flash_erase /dev/mtd1 0 0 and reboot." ;;
-esac
-
+# The first steps, as the quick start of the README.
+# shellcheck source=boards/korvo1.conf
+. "boards/$board.conf"
+disk_step=
+last=3
+if [ -n "${DISK:-}" ]; then
+	last=4
+	disk_step="3. Write the disk image to a $DISK_TEXT, for example with balenaEtcher.
+   All data on it is lost.  Then put it into the board.  With dd:
+     xz -dc $name-$DISK.img.xz | sudo dd of=/dev/sdX bs=4M conv=fsync
+"
+fi
 cat > "$stage/FLASH.txt" <<TXT
-ESP32-S31 Linux $version for $title
+ESP32-S31 Linux $version for $TITLE
 
-Install the tested esptool:  pip install "esptool==$esptool_version"
-Connect the UART0 port of the board. Then flash one of the two ways:
+1. Install the tested esptool:  pip install "esptool==$esptool_version"
+2. Connect the UART port of the board and flash:
+     esptool --chip esp32s31 -p PORT -b 921600 write-flash 0x0 flash.bin
+${disk_step}$last. Open a terminal on the same port at 115200 baud and push reset.
+   You are root.
 
-  esptool --chip esp32s31 -p PORT -b 921600 write-flash 0x0 flash.bin
-  esptool --chip esp32s31 -p PORT -b 921600 write-flash @flash_args
+Wi-Fi, SSH and all other steps:
+https://github.com/annoyedmilk/esp32-s31-linux/blob/$version/README.md
 
-$usage
-
-Console: the same UART port, 115200 8N1, logged in as root. SSH takes root
-only with a key: add it to /root/.ssh/authorized_keys from the console.
-
-The images contain free software. The licence texts and the sources are
-in esp32s31-linux-$version-licenses.tar.xz and
+flash.bin is the full image.  The other files are its parts, for
+"write-flash @flash_args".  The licence texts and the sources are in
+esp32s31-linux-$version-licenses.tar.xz and
 esp32s31-linux-$version-sources.tar of the same release.
 TXT
 
 (cd "$out" && zip -qr "$name-flash.zip" "$name-flash")
 rm -rf "$stage"
 if [ -f "$card" ]; then
-	xz -T0 -9 -c "$card" > "$out/$name-$disk.img.xz"
+	xz -T0 -9 -c "$card" > "$out/$name-$DISK.img.xz"
 fi
 # The checksums of all packages in build/release, also of other boards.
 (cd "$out" && rm -f SHA256SUMS &&

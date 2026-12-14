@@ -18,8 +18,14 @@ jobs:
   # not after the builds.
   notes:
     runs-on: ubuntu-24.04
+    outputs:
+      boards: ${{ steps.boards.outputs.boards }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: List the boards
+        id: boards
+        run: echo "boards=$(basename -s .conf boards/*.conf | jq -Rnc '[inputs]')" >> "$GITHUB_OUTPUT"
 
       - name: Write the release text
         run: |
@@ -37,7 +43,7 @@ jobs:
     runs-on: ubuntu-24.04
     strategy:
       matrix:
-        board: [esp32s31, coreboard1, korvo1]
+        board: ${{ fromJSON(needs.notes.outputs.boards) }}
     # Buildroot builds a toolchain, the kernel and the userspace: approximately
     # 2 to 3 hours on a hosted runner.  The limit for a job is 6 hours.
     timeout-minutes: 350

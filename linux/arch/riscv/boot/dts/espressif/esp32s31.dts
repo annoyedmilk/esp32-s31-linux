@@ -48,7 +48,7 @@
 	status = "disabled";
 };
 
-/* The "rootfs" and "data" partitions of partitions-esp32s31.csv. */
+/* The "rootfs" and "data" partitions of partitions-flashroot.csv. */
 &wifi {
 	flash {
 		partitions {

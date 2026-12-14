@@ -64,8 +64,19 @@ tools() {
 	done
 }
 
+# Copy the images to build/BOARD: Image and linux.size, the root for the
+# flash, the marker of a root with files of local-overlay/ (post-build.sh),
+# and to build/BOARD/buildroot the images for a disk.
 copy() {
-	"$work/scripts/copy-images.sh" "$out/images" "$work/build/$board"
+	dst=$work/build/$board
+	mkdir -p "$dst/buildroot"
+	rm -f "$dst/local-overlay-used"
+	cp "$out/images/Image" "$out/images/linux.size" "$dst/"
+	for f in local-overlay-used rootfs.squashfs buildroot/rootfs.ext2 buildroot/sdcard.img; do
+		if [ -f "$out/images/${f##*/}" ]; then
+			cp "$out/images/${f##*/}" "$dst/$f"
+		fi
+	done
 }
 
 case ${1:?usage: $0 COMMAND} in

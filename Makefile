@@ -1,9 +1,10 @@
 SHELL := /bin/bash
 
-# The board: esp32s31 (the module alone), coreboard1 or korvo1.  See help.
+# The board: one of boards/*.conf.  esp32s31 is the module alone.  See help.
 BOARD ?= esp32s31
-ifeq ($(filter $(BOARD),esp32s31 coreboard1 korvo1),)
-$(error BOARD must be esp32s31, coreboard1 or korvo1, not "$(BOARD)")
+BOARDS := $(basename $(notdir $(wildcard boards/*.conf)))
+ifeq ($(filter $(BOARD),$(BOARDS)),)
+$(error BOARD must be one of $(BOARDS), not "$(BOARD)")
 endif
 
 # The version of the images: the tag of a release, else the commit.  CI sets
@@ -91,8 +92,8 @@ OPENOCD_CFG ?= openocd/esp32s31-linux.cfg
 .PHONY: help version check lint ports build bootloader opensbi kernel \
 	defconfigs kernel-check kernel-clean kernel-vmlinux kernel-menuconfig \
 	kernel-saveconfig container-image br-volume rootfs rootfs-clean \
-	rootfs-menuconfig sdcard sdpart sdwrite sdroot flash flash-args \
-	monitor openocd clean
+	rootfs-menuconfig sdcard sdpart sdwrite sdroot flash monitor openocd \
+	clean
 
 # The text after "##" of each target, and the lines that start with "##".
 help:
@@ -135,10 +136,6 @@ flash: build ## build and flash the complete image (FLASH_PORT)
 	@args=$$(scripts/flash-args.sh $(BOARD)) && \
 		$(ESPTOOL) --chip esp32s31 -p "$(FLASH_PORT)" -b 921600 \
 		--before default-reset --after hard-reset write-flash $$args
-
-# Offset and file of each flash region.
-flash-args:
-	@scripts/flash-args.sh $(BOARD)
 
 monitor: ## open the Linux UART terminal (SERIAL_PORT)
 	@test -n "$(SERIAL_PORT)" || { echo 'set SERIAL_PORT=/dev/cu.<external-uart>'; exit 1; }
