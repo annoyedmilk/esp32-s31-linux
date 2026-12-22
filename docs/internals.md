@@ -485,7 +485,7 @@ extension (`br2-external/linux/`) copies it from the submodule into
 `drivers/net/wireless/espressif/esp_hosted`, next to the shared-memory
 transport (`linux/drivers/net/wireless/espressif/esp_hosted/esp_shm.c`).
 A host patch adds this transport to the transport table of the driver
-(`br2-external/package/esp-hosted-linux/0011-*`), and the transport binds
+(`br2-external/package/esp-hosted-linux/0010-*`), and the transport binds
 one adapter when the platform device of the device tree probes.
 The firmware runs the 802.11 MAC. `wpa_supplicant` and `hostapd` on Linux
 run the authentication and the key handshakes. ESP-Hosted has no
@@ -524,7 +524,10 @@ the USB transport in shared SRAM. The layout is in
   iperf3 TCP RX went from 30 to 37 Mbit/s. A pass has approximately 39
   frames at full load. GRO through `gro_cells` gave no gain while the
   frames came one at a time. With the batch, it gave about 2 Mbit/s more RX
-  on the module alone and less idle time (v1.0.0); it is not taken.
+  on the module alone and less idle time (v1.0.0); it is not taken. Since
+  1.0.6.0.42, ESP-Hosted has such a GRO batch for SPI: the patch uses it
+  without `gro_cells`. That version also takes `WQ_HIGHPRI` from the RX
+  queue; `0001-*` keeps it, because all these numbers are with it.
 - A restart of the firmware also restarts Linux. Thus when the host driver
   asks for a firmware reset (`reset_target`) or a transport recovery, the
   transport only asks the firmware for its boot event again, and the new

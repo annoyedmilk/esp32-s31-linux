@@ -1,82 +1,118 @@
 From: Marco Müller <hello@annoyedmilk.ch>
 Subject: [PATCH] host: give the received frames to the stack as a batch
 
-The RX work calls netif_rx() for each frame.  From process context,
-netif_rx() enables the bottom halves after each frame, so the NET_RX
-softirq runs once for each frame.  Collect the frames of one pass and
-give them to netif_receive_skb_list() in one BH-disabled section.
+Without ESP_IF_F_RX_GRO, the RX work calls netif_rx() for each frame.
+From process context, netif_rx() enables the bottom halves after each
+frame, so the NET_RX softirq runs once for each frame.  Use the batch of
+the GRO path for all transports: without gro_cells, it goes to
+netif_receive_skb_list() in one BH-disabled section.
 
 Upstream: not sent
 ---
 --- a/host/main.c
 +++ b/host/main.c
-@@ -3487,7 +3487,9 @@ static bool esp_rx_session_ready(struct esp_adapter *adapter)
- 		!test_bit(ESP_TRANSPORT_REMOVING, &adapter->state_flags);
+@@ -3641,7 +3641,7 @@ static bool esp_rx_session_ready(struct esp_adapter *adapter)
  }
  
--static void process_rx_packet(struct esp_adapter *adapter, struct sk_buff *skb)
-+/* Frames for the network stack go to rx_list; esp_get_packets() delivers them. */
-+static void process_rx_packet(struct esp_adapter *adapter, struct sk_buff *skb,
-+			      struct list_head *rx_list)
+ static void process_rx_packet(struct esp_adapter *adapter, struct sk_buff *skb,
+-			      struct sk_buff_head *gro_q)
++			      struct sk_buff_head *rx_q)
  {
  	struct esp_wifi_device *priv = NULL;
  	struct esp_payload_header *payload_header = NULL;
-@@ -3599,7 +3601,7 @@ static void process_rx_packet(struct esp_adapter *adapter, struct sk_buff *skb)
+@@ -3802,10 +3802,7 @@ static void process_rx_packet(struct esp_adapter *adapter, struct sk_buff *skb,
  			}
- 			skb->dev = priv->ndev;
- 			skb->protocol = eth_type_trans(skb, priv->ndev);
--			netif_rx(skb);
-+			list_add_tail(&skb->list, rx_list);
- 		} else if (payload_header->packet_type == PACKET_TYPE_DATA) {
- 			if (!priv->ndev || !test_bit(ESP_NETWORK_UP, &priv->priv_flags) ||
- 			    priv->ndev->reg_state != NETREG_REGISTERED) {
-@@ -3610,7 +3612,7 @@ static void process_rx_packet(struct esp_adapter *adapter, struct sk_buff *skb)
- 			skb->protocol = eth_type_trans(skb, priv->ndev);
- 			skb->ip_summed = CHECKSUM_NONE;
  			priv->stats.rx_bytes += skb->len;
--			NETIF_RX_NI(skb);
-+			list_add_tail(&skb->list, rx_list);
  			priv->stats.rx_packets++;
+-			if (gro_q && priv->gro.cells)
+-				__skb_queue_tail(gro_q, skb);
+-			else
+-				NETIF_RX_NI(skb);
++			__skb_queue_tail(rx_q, skb);
  		} else if (payload_header->packet_type == PACKET_TYPE_EVENT) {
  			process_cmd_event(priv, skb);
-@@ -3769,15 +3771,38 @@ void esp_tx_resume(struct esp_wifi_device *priv)
- 		netif_wake_queue(priv->ndev);
+ 			dev_kfree_skb_any(skb);
+@@ -3967,33 +3964,39 @@ void esp_tx_resume(struct esp_wifi_device *priv)
  }
  
-+/* The most frames that wait in the list before they go to the stack. */
-+#define ESP_RX_BATCH	64
-+
-+/*
-+ * netif_rx() from this work runs the softirq for each frame.  A list in one
-+ * BH-disabled section goes through the stack as a batch.
-+ */
-+static void esp_rx_deliver(struct list_head *rx_list)
-+{
-+	if (list_empty(rx_list))
-+		return;
-+	local_bh_disable();
-+	netif_receive_skb_list(rx_list);
-+	local_bh_enable();
-+	INIT_LIST_HEAD(rx_list);
-+}
-+
+ /*
+- * Hand the STA and AP data frames of one read burst to GRO under a single
+- * BH-disabled section, so the gro_cells NAPI poll that runs at
++ * Hand the STA and AP data frames of one read burst to the stack under a
++ * single BH-disabled section: netif_rx() from this work would run the softirq
++ * for each frame. With gro_cells, the NAPI poll that runs at
+  * local_bh_enable() sees them together and can merge TCP segments (fewer
+  * stack traversals and fewer ACKs). The list lives only inside one
+  * esp_get_packets() call and is delivered before any packet that is not
+  * data. Teardown flushes if_rx_workqueue before it unregisters or frees
+  * a netdev, so no queued skb outlives its netdev.
+  */
+-#define ESP_RX_GRO_BATCH 32U
++#define ESP_RX_BATCH 64U
+ 
+-static void esp_rx_gro_flush(struct sk_buff_head *gro_q)
++static void esp_rx_flush(struct sk_buff_head *rx_q)
+ {
+ 	struct sk_buff *skb;
++	LIST_HEAD(rx_list);
+ 
+-	if (skb_queue_empty(gro_q))
++	if (skb_queue_empty(rx_q))
+ 		return;
+ 	local_bh_disable();
+-	while ((skb = __skb_dequeue(gro_q)) != NULL) {
++	while ((skb = __skb_dequeue(rx_q)) != NULL) {
+ 		struct esp_wifi_device *priv = netdev_priv(skb->dev);
+ 
+-		esp_rx_gro_receive(priv, skb);
++		if (priv->gro.cells)
++			esp_rx_gro_receive(priv, skb);
++		else
++			list_add_tail(&skb->list, &rx_list);
+ 	}
++	netif_receive_skb_list(&rx_list);
+ 	local_bh_enable();
+ }
+ 
+-/* The frames process_rx_packet() may queue to the GRO list. */
+-static bool esp_rx_gro_candidate(const struct sk_buff *skb)
++/* The frames process_rx_packet() may queue to the list. */
++static bool esp_rx_batch_candidate(const struct sk_buff *skb)
+ {
+ 	const struct esp_payload_header *header = (const void *)skb->data;
+ 
+@@ -4005,12 +4008,11 @@ static bool esp_rx_gro_candidate(const struct sk_buff *skb)
  static int esp_get_packets(struct esp_adapter *adapter)
  {
  	struct sk_buff *skb = NULL;
-+	LIST_HEAD(rx_list);
-+	unsigned int n = 0;
+-	struct sk_buff_head gro_q, *gro;
++	struct sk_buff_head rx_q;
  
  	if (!adapter || !adapter->if_ops || !adapter->if_ops->read)
  		return -EINVAL;
+-	__skb_queue_head_init(&gro_q);
+-	gro = esp_rx_gro_capable(adapter) ? &gro_q : NULL;
++	__skb_queue_head_init(&rx_q);
  	while (esp_rx_work_allowed(adapter) &&
--	       (skb = adapter->if_ops->read(adapter)))
--		process_rx_packet(adapter, skb);
-+	       (skb = adapter->if_ops->read(adapter))) {
-+		process_rx_packet(adapter, skb, &rx_list);
-+		if (++n % ESP_RX_BATCH == 0)
-+			esp_rx_deliver(&rx_list);
-+	}
-+	esp_rx_deliver(&rx_list);
+ 	       (skb = adapter->if_ops->read(adapter))) {
+ 		/*
+@@ -4018,13 +4020,13 @@ static int esp_get_packets(struct esp_adapter *adapter)
+ 		 * command responses, BOOT). RX order holds, and no event that
+ 		 * changes an interface runs while frames for it still wait.
+ 		 */
+-		if (!skb_queue_empty(&gro_q) && !esp_rx_gro_candidate(skb))
+-			esp_rx_gro_flush(&gro_q);
+-		process_rx_packet(adapter, skb, gro);
+-		if (skb_queue_len(&gro_q) >= ESP_RX_GRO_BATCH)
+-			esp_rx_gro_flush(&gro_q);
++		if (!skb_queue_empty(&rx_q) && !esp_rx_batch_candidate(skb))
++			esp_rx_flush(&rx_q);
++		process_rx_packet(adapter, skb, &rx_q);
++		if (skb_queue_len(&rx_q) >= ESP_RX_BATCH)
++			esp_rx_flush(&rx_q);
+ 	}
+-	esp_rx_gro_flush(&gro_q);
++	esp_rx_flush(&rx_q);
  	return 0;
  }
  

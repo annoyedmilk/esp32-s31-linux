@@ -2,13 +2,14 @@ From: Marco Müller <hello@annoyedmilk.ch>
 Subject: [PATCH] host: align the TX header in the headroom, do not copy the frame
 
 The header offset can be 12 to 15 bytes.  Pad it so that the header
-starts aligned, instead of copying each frame into a new skb.
+starts aligned, instead of copying each frame into a new skb.  This also
+does the work of ESP_IF_TX_CAP_INPLACE_UNALIGNED, with an aligned header.
 
 Upstream: not sent
 ---
 --- a/host/main.c
 +++ b/host/main.c
-@@ -1856,12 +1856,9 @@ static int process_tx_packet(struct sk_buff *skb)
+@@ -1949,14 +1949,10 @@ static int process_tx_packet(struct sk_buff *skb)
  	struct esp_wifi_device *priv = NULL;
  	struct esp_skb_cb *cb = NULL;
  	struct esp_payload_header *payload_header = NULL;
@@ -20,9 +21,11 @@ Upstream: not sent
 -	u16 total_len = 0;
 -	u8 *pos = NULL;
  	bool is_eapol;
+-	bool inplace_unaligned;
+ 	bool copy_csum;
+ 	bool fc;
  
- 	/* Get the priv */
-@@ -1890,54 +1887,17 @@ static int process_tx_packet(struct sk_buff *skb)
+@@ -2001,68 +1997,17 @@ static int process_tx_packet(struct sk_buff *skb)
  	len = skb->len;
  	is_eapol = (skb->protocol == htons(ETH_P_PAE));
  
@@ -40,9 +43,23 @@ Upstream: not sent
 -		realloc_skb = 1;
 -	}
 -
--	if (realloc_skb || !IS_ALIGNED((unsigned long) skb->data, SKB_DATA_ADDR_ALIGNMENT)) {
--		/* Realloc SKB */
--		if (skb_linearize(skb)) {
+-	/*
+-	 * SDIO and USB DMA straight from skb->data, so it must be aligned.
+-	 * A backend that copies the frame (ESP_IF_TX_CAP_INPLACE_UNALIGNED)
+-	 * takes the header pushed in place at any alignment: only a nonlinear
+-	 * skb, or a head skb_cow_head() cannot make private and large enough,
+-	 * needs the copy. TCP clones pass without one (their header is nohdr).
+-	 */
+-	inplace_unaligned = READ_ONCE(priv->adapter->tx_caps) &
+-			    ESP_IF_TX_CAP_INPLACE_UNALIGNED;
+-	if (realloc_skb ||
+-	    (inplace_unaligned ?
+-	     ((skb_is_nonlinear(skb) && !copy_csum) ||
+-	      skb_cow_head(skb, pad_len)) :
+-	     !IS_ALIGNED((unsigned long) skb->data, SKB_DATA_ADDR_ALIGNMENT))) {
+-		/* Realloc SKB; the copy below drops the offload state. */
+-		if ((skb->ip_summed == CHECKSUM_PARTIAL &&
+-		     skb_checksum_help(skb)) || skb_linearize(skb)) {
 -			priv->stats.tx_errors++;
 -			dev_kfree_skb(skb);
 -			esp_err("Failed to linearize SKB");

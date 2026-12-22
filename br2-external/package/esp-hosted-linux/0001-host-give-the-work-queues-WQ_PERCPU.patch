@@ -6,11 +6,15 @@ Keep the queues per CPU.  system_wq is deprecated too, and the kernel
 warns when work goes to it: the recovery watchdog uses
 system_percpu_wq, the queue of schedule_delayed_work().
 
+ESP-Hosted 1.0.6.0.42 takes WQ_HIGHPRI from the RX queue, measured with
+SPI.  Keep it here: the throughput with the shared memory was measured
+with WQ_HIGHPRI.
+
 Upstream: not sent
 ---
 --- a/host/main.c
 +++ b/host/main.c
-@@ -1309,7 +1309,7 @@
+@@ -1310,7 +1310,7 @@ static void esp_queue_recovery_locked(struct esp_adapter *adapter,
  				      unsigned int delay_ms, bool restart_timer)
  {
  	if (restart_timer)
@@ -19,11 +23,16 @@ Upstream: not sent
  				 msecs_to_jiffies(delay_ms));
  	else
  		schedule_delayed_work(&adapter->fw_recovery_work,
-@@ -4242,12 +4242,12 @@ static struct esp_adapter *esp_alloc_adapter(void)
+@@ -4526,17 +4526,13 @@ static struct esp_adapter *esp_alloc_adapter(void)
+ 	INIT_WORK(&adapter->events_work, esp_events_work);
  	INIT_WORK(&adapter->mac_filter_work, update_mac_filter);
  
+-	/*
+-	 * Not WQ_HIGHPRI: on a host with one CPU, the process that sends must
+-	 * get its turn between two batches of received acknowledgements.
+-	 */
  	adapter->if_rx_workqueue =
--		alloc_workqueue("ESP_IF_RX_WORK_QUEUE", WQ_HIGHPRI, 0);
+-		alloc_workqueue("ESP_IF_RX_WORK_QUEUE", 0, 0);
 +		alloc_workqueue("ESP_IF_RX_WORK_QUEUE", WQ_HIGHPRI | WQ_PERCPU, 0);
  	if (!adapter->if_rx_workqueue)
  		goto fail;
