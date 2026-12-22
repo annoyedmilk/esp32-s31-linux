@@ -768,8 +768,8 @@ and Bluetooth stack the same on all boards.
 The numbers in this file, the README and the changelog come from three
 boots or runs of each build on the Korvo-1.
 
-- **iperf3:** `iperf3 -c HOST -t 30` (TX) and `-R` (RX) to a host on
-  Ethernet, through the same access point on the same channel at the same
+- **iperf3:** `iperf3 -c HOST -t 30` (TX) and `-R` (RX) to a Mac on
+  Wi-Fi, through the same access point on the same channel at the same
   distance. The value of the receiver line.
 - **Pipe round trip:** one static binary for all builds: 10000 rounds of
   one byte between two processes, after 1000 rounds.
