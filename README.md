@@ -227,16 +227,16 @@ scripts.
   and `/usr/share/examples/mqtt-led.sh` sets the LED from `R G B`
   messages on `esp32s31/MQTT_ID/led`. Both are tested with Home Assistant
   2026.12.2 and Mosquitto 2.
-- **GPIO.** `gpiodetect`, `gpioinfo`,
-  `gpioget --numeric -c gpiochip0 PIN`, `gpioset -t0 -c gpiochip0 PIN=1`,
-  `/usr/share/examples/gpio.sh PIN [0|1]`. The kernel refuses the
-  reserved pins. `pinctrl get 47`, `pinctrl -p get` (the J2 pins on the Function-CoreBoard-1, else the pads of the module),
+- **GPIO.** `gpiodetect`, `gpioinfo`, `gpioget --numeric -c gpiochip0 PIN`,
+  `gpioset -t0 -c gpiochip0 PIN=1`, `/usr/share/examples/gpio.sh PIN [0|1]`.
+  The kernel refuses the reserved pins. `pinctrl get 47`, `pinctrl -p get`
+  (the J2 pins on the Function-CoreBoard-1, else the pads of the module),
   `pinctrl funcs 8` and `pinctrl set 47 op dh` show and set the function,
-  the pull and the level. `set` writes the registers past the kernel
-  driver: use it only to debug. `pinctrl -h` tells more.
-  `/usr/share/examples/gpio-watch.sh PIN [rising|falling|both]` prints
-  each edge. `/usr/share/examples/button.sh PIN COMMAND` runs a command
-  at each press of a button to GND. `gpiomon -p 20ms` ignores bounces.
+  the pull and the level. `set` writes the registers past the kernel driver:
+  use it only to debug. `pinctrl -h` tells more.
+  `/usr/share/examples/gpio-watch.sh PIN [rising|falling|both]` prints each
+  edge. `/usr/share/examples/button.sh PIN COMMAND` runs a command at each
+  press of a button to GND. `gpiomon -p 20ms` ignores bounces.
 - **I2C.** `i2cdetect -l` lists the buses, `i2cdetect -y 0` scans bus 0,
   `i2cget -y 0 0x48 0x00` reads a register. Scan only a bus that you
   know, and do not write to the devices of the board. On the
@@ -276,8 +276,8 @@ scripts.
   until the next boot; a line in the file keeps it.
 - **Web page.** Open port 8080, then
   `httpd -p 8080 -h /usr/share/examples/www` serves a page that sets the
-  pins, and on the disk boards also the LED. It has no password: open the port only on a network
-  that you trust.
+  pins, and on the disk boards also the LED. It has no password: open the
+  port only on a network that you trust.
 - **Start at boot.** The board runs `autostart.sh` from p1 of the disk
   (`/mnt/sd` on the Korvo-1, `/mnt/usb` on the Function-CoreBoard-1), or
   `/root/autostart.sh`. The output is in `/tmp/autostart.log`.

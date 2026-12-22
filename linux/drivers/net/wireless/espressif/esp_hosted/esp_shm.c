@@ -375,8 +375,10 @@ static int esp_shm_recover_transport(struct esp_adapter *adapter)
 
 	if (!ctx || !ctx->running)
 		return -ENODEV;
-	/* As on USB, but only the generation check has an effect: the boot
-	 * event has no nonce (shm_slave_api.c), so the core admits it. */
+	/*
+	 * As on USB, but only the generation check has an effect: the boot
+	 * event has no nonce (shm_slave_api.c), so the core admits it.
+	 */
 	if (!esp_expect_boot_replay(adapter, generation))
 		return -EAGAIN;
 	esp_shm_request_ready_replay(ctx);

@@ -483,7 +483,7 @@ static int esp32s31_vendor_ext(long funcid, struct sbi_trap_regs *regs,
 {
 	unsigned long addr = regs->a0, size = regs->a1;
 
-	/* ID 0 was a write-back of all; no kernel sends it. */
+	/* The table has no operation for ID 0. */
 	if (funcid < 0 || funcid >= array_size(esp32s31_cache_ops) ||
 	    !esp32s31_cache_ops[funcid].dcache_op)
 		return SBI_ENOTSUPP;

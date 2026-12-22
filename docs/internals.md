@@ -532,8 +532,8 @@ the USB transport in shared SRAM. The layout is in
   asks for a firmware reset (`reset_target`) or a transport recovery, the
   transport only asks the firmware for its boot event again, and the new
   boot event completes the reset. Over USB, a reset restarts the firmware.
-  Here the firmware keeps its Wi-Fi state. The fatal error paths of the firmware still call
-  `esp_restart()`, which restarts the full chip.
+  Here the firmware keeps its Wi-Fi state. The fatal error paths of the
+  firmware still call `esp_restart()`, which restarts the full chip.
 - Since ESP-Hosted 1.0.6.0.36, the boot event of the USB transport has a
   boot nonce, and after a reset request the host refuses a boot event
   with the nonce of the firmware that it reset. Here the same firmware
@@ -587,7 +587,7 @@ the USB transport in shared SRAM. The layout is in
   board until its SA Query fails. ESP-Hosted 1.0.6.0.30 (`341353f`) keeps
   an SAE Confirm of the access point that arrives before the Confirm of
   the host; before, the firmware dropped it, and the attempt ended with an
-  authentication timeout. It does not remove this failure: with v1.0.0-rc3
+  authentication timeout. It does not remove this failure: with 1.0.6.0.30
   on the Korvo-1, 3 of 20 resets connect at the first try, and 10 of 10
   reboots and 20 of 20 reconnects do. The host driver of 1.0.6.0.30 also
   drops the `DISCONNECT_EVENT` of the failed try, because its sequence

@@ -4,7 +4,7 @@
 # line for each bullet (GitHub breaks the text at each newline).  A release
 # candidate takes the section of its version.  No section: an error.
 #
-#   scripts/release-notes.sh v1.0.0-rc1
+#   scripts/release-notes.sh v1.0.0
 set -eu
 
 cd "$(dirname "$0")/.."
