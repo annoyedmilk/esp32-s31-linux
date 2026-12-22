@@ -4,14 +4,15 @@ Each version, newest first. The update notes come first in each version.
 
 ## v1.0.0
 
-- Update: write the new `flash.bin` on all boards, with esptool 5.7.0. On
-  the Korvo-1 and the Function-CoreBoard-1, also write the disk image of
-  the same release. On the Korvo-1, the kernel loads its modules from the
-  card.
-- Update: the start scripts read `/etc/default/*` without a fallback. A
-  deleted file stops its service: copy it from the image again.
-- Update: `nft -i` is not in the image. The other `nft` commands do not
-  change.
+- Update, all boards: write the new `flash.bin` with esptool 5.7.0.
+- Update, Korvo-1 and Function-CoreBoard-1: also write the disk image of
+  this release. This erases the disk: copy your files first.
+- Update, module alone: the overlay keeps your changed files. After an
+  update from v0.11.0, no file needs a merge.
+- Update: a service does not start without its file in `/etc/default`. If
+  you deleted one, copy it from the image again.
+- Update: `nft` has no interactive mode (`nft -i`) in this image. The other
+  `nft` commands do not change.
 - Linux 7.3.10, with fixes for Bluetooth, netfilter, cfg80211, swap, the
   USB host, the RISC-V task switch and lost writes to mapped files.
 - Buildroot 2026.11 with the security updates of its stable branch: Dropbear
@@ -21,23 +22,24 @@ Each version, newest first. The update notes come first in each version.
   modem sleep of the station; it stays off by default.
 - OpenThread v2026.12.0, with fixes for the frame checks of the Thread
   radio and for sleepy children (Korvo-1, Function-CoreBoard-1).
-- A pipe round trip takes about 35 % less time than in v0.11.0: the kernel
-  links its hot path first.
+- Programs exchange data faster: a pipe round trip takes about 35 % less
+  time than in v0.11.0.
 - Fixes in the loader: a panic on an interrupt while the cache is off, a
   hang while the flash is busy, and a hang of the boot after a panic.
 - The `esp32s31` build supports the GD25Q256E flash of the Waveshare
   ESP32-S31-Zero. A user started Linux on this board; it is not one of the
   boards that each release is tested on.
 - The Bluetooth proxy, the MQTT scripts and the Thread relay are tested
-  with Home Assistant 2026.12.3. The sensors of `mqtt-report.sh` show after
-  its first run, and Improv Wi-Fi setup ends when the board has a default
-  route, for example on Ethernet.
+  with Home Assistant 2026.12.3.
+- The sensors of `mqtt-report.sh` show their values after its first run.
+- Improv Wi-Fi setup ends when the board has a default route, for example
+  on Ethernet.
 - `/etc/os-release` has the version of the image (`IMAGE_VERSION`), and the
   loader prints the same version at boot.
 - Each release has the licence texts and the sources of its images.
 - The build also runs on a Linux host, with the same `make` targets.
-- A minor release can change the partition table of the module alone: its
-  release page then says so.
+- A later minor release can change the partition table of the module alone.
+  Its release page then says so.
 
 ## v0.11.0
 
