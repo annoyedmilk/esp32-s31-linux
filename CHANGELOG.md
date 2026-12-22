@@ -29,7 +29,7 @@ Each version, newest first. The update notes come first in each version.
   ESP32-S31-Zero. A user started Linux on this board; it is not one of the
   boards that each release is tested on.
 - The Bluetooth proxy, the MQTT scripts and the Thread relay are tested
-  with Home Assistant 2026.12.2. The sensors of `mqtt-report.sh` show after
+  with Home Assistant 2026.12.3. The sensors of `mqtt-report.sh` show after
   its first run, and Improv Wi-Fi setup ends when the board has a default
   route, for example on Ethernet.
 - `/etc/os-release` has the version of the image (`IMAGE_VERSION`), and the

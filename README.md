@@ -183,7 +183,7 @@ scripts.
     boot. The API has no encryption: the firewall accepts the port only
     from the hosts in `BT_PROXY_ALLOW`. `ha-bluetooth.sh off` ends it.
     The proxy gives only the advertisements: Home Assistant cannot connect
-    to a device through it. Tested with Home Assistant 2026.12.2.
+    to a device through it. Tested with Home Assistant 2026.12.3.
   - While the board has no network (no Wi-Fi network and no default
     route, for example over Ethernet), any device in range can give the
     board a network with Improv Wi-Fi over Bluetooth LE. The board
@@ -216,7 +216,7 @@ scripts.
   of the OpenThread Docker image with `socat` added, with
   `OT_RCP_DEVICE=spinel+hdlc+forkpty:///usr/bin/socat?forkpty-arg=-,raw,echo=0&forkpty-arg=tcp:BOARD_ADDRESS:6638`,
   and the OpenThread Border Router integration of Home Assistant
-  2026.12.2 at the REST API of `otbr-agent`. The OpenThread Border Router
+  2026.12.3 at the REST API of `otbr-agent`. The OpenThread Border Router
   app of Home Assistant OS (a dummy device, and `network_device` set to
   `BOARD_ADDRESS:6638`) is not tested.
 - **MQTT** (Function-CoreBoard-1, Korvo-1). `mosquitto_pub` and
@@ -226,7 +226,7 @@ scripts.
   `/usr/share/examples/mqtt-report.sh` sends sensors to Home Assistant,
   and `/usr/share/examples/mqtt-led.sh` sets the LED from `R G B`
   messages on `esp32s31/MQTT_ID/led`. Both are tested with Home Assistant
-  2026.12.2 and Mosquitto 2.
+  2026.12.3 and Mosquitto 2.
 - **GPIO.** `gpiodetect`, `gpioinfo`, `gpioget --numeric -c gpiochip0 PIN`,
   `gpioset -t0 -c gpiochip0 PIN=1`, `/usr/share/examples/gpio.sh PIN [0|1]`.
   The kernel refuses the reserved pins. `pinctrl get 47`, `pinctrl -p get`
