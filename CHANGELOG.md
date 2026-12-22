@@ -12,53 +12,32 @@ Each version, newest first. The update notes come first in each version.
   deleted file stops its service: copy it from the image again.
 - Update: `nft -i` is not in the image. The other `nft` commands do not
   change.
-- Linux 7.3.9, with Bluetooth security fixes (L2CAP, SMP, the link keys),
-  fixes in netfilter, cfg80211 and mac80211, and a fix of the RISC-V task
-  switch: a task could keep the user memory access of the previous task.
-  A kernel for one CPU, as this one, could lose a write to a mapped file
-  during writeback; 7.3.9 fixes it, with fixes for swap, the USB host
-  (DWC2) and USB storage.
-- Buildroot 2026.11, with OpenSSL 3.5 LTS in place of 3.6 (at its end of
-  life), BlueZ 5.87 and security fixes for musl, libcurl, iperf3, expat,
-  GLib and zlib.
-- OpenThread v2026.12.0 (mbedtls 3.6.8) on the Korvo-1 and the
-  Function-CoreBoard-1.
-- ESP-Hosted 1.0.6.0.36. `iw dev wlan0 set power_save on` turns on the
-  modem sleep of the station. Power save stays off by default. The firmware
-  keeps an SAE Confirm of the access point that arrives early (WPA3), and
-  scans send the probe request elements of `wpa_supplicant`.
+- Linux 7.3.10, with fixes for Bluetooth, netfilter, cfg80211, swap, the
+  USB host, the RISC-V task switch and lost writes to mapped files.
+- Buildroot 2026.11 with the security updates of its stable branch: Dropbear
+  2026.95, `wpa_supplicant` and `hostapd` 2.12.2, curl 8.24.0, GLib 2.90.2,
+  D-Bus 1.16.6, util-linux 2.41.6, xz 5.8.5 and vim. OpenSSL is 3.5 LTS.
+- ESP-Hosted 1.0.6.0.42. `iw dev wlan0 set power_save on` turns on the
+  modem sleep of the station; it stays off by default.
+- OpenThread v2026.12.0, with fixes for the frame checks of the Thread
+  radio and for sleepy children (Korvo-1, Function-CoreBoard-1).
+- A pipe round trip takes about 35 % less time than in v0.11.0: the kernel
+  links its hot path first.
+- Fixes in the loader: a panic on an interrupt while the cache is off, a
+  hang while the flash is busy, and a hang of the boot after a panic.
+- The `esp32s31` build supports the GD25Q256E flash of the Waveshare
+  ESP32-S31-Zero. A user started Linux on this board; it is not one of the
+  boards that each release is tested on.
+- The Bluetooth proxy, the MQTT scripts and the Thread relay are tested
+  with Home Assistant 2026.12.2. The sensors of `mqtt-report.sh` show after
+  its first run, and Improv Wi-Fi setup ends when the board has a default
+  route, for example on Ethernet.
 - `/etc/os-release` has the version of the image (`IMAGE_VERSION`), and the
   loader prints the same version at boot.
 - Each release has the licence texts and the sources of its images.
-  `FLASH.txt` of a release has the first steps and a link to the README.
-- The build runs on a Linux host too, with the same `make` targets as on
-  macOS (README, "Build from source").
-- The kernel links its hot path first, so its speed does not change with
-  other kernel code. A pipe round trip takes about 35 % less time than in
-  v0.11.0.
-- The Bluetooth proxy, the MQTT scripts and the Thread relay are tested
-  with Home Assistant 2026.12.2. `mqtt-report.sh` retains its state, so
-  Home Assistant shows the sensors after the first run.
-- Improv Wi-Fi setup also ends when the board has a default route, for
-  example on Ethernet.
-- About 50 KiB more free memory on the module alone.
+- The build also runs on a Linux host, with the same `make` targets.
 - A minor release can change the partition table of the module alone: its
   release page then says so.
-- Fixes in `ble-ha` (the clock after 24.8 days of uptime, the wipe of a
-  Wi-Fi passphrase) and in the UART console (a hang with the interrupts off).
-- The `esp32s31` build supports the GigaDevice GD25Q256E flash of the
-  Waveshare ESP32-S31-Zero: the flash suspend of ESP-IDF accepts this
-  chip, and the time from a resume to the next suspend is 100 µs on all
-  boards, as its datasheet requires. The Zero is not tested yet.
-- The loader no longer panics on an interrupt while the cache is off
-  (ESP-IDF fix for the ESP32-S31).
-- The Thread radio of the loader checks each received frame against its
-  length, and clears its receive state when `ot-daemon` restarts. A sleepy
-  Thread child gets its queued frames also when the source match table of
-  the radio is full (ESP-IDF fixes).
-- The loader no longer hangs when the flash stays busy or when two of its
-  tasks wait for the flash. After a panic, it stops the DMA of Linux
-  before the restart, so that the next boot does not hang (ESP-IDF fixes).
 
 ## v0.11.0
 
