@@ -8,6 +8,7 @@
 #   rootfs        kernel, userspace and images, then copy them to build/BOARD
 #   kernel        only the kernel
 #   kernel-check  dry-run linux/patches on a pristine tree
+#   kernel-compile  compile the kernel of the board there, without Buildroot
 #   defconfigs    only write br2-external/configs/
 #   vmlinux       copy vmlinux to build/BOARD
 #   clean         remove the Buildroot output of the board
@@ -79,6 +80,67 @@ copy() {
 	done
 }
 
+# DIR PATCH...: apply the patches at zero fuzz, and with GNU patch: the macOS
+# patch is lenient.
+apply() {
+	dir=$1
+	shift
+	fail=0
+	for p; do
+		printf '%-50s ' "${p##*/}"
+		if patch -d "$dir" -p1 -F0 -s -f <"$p" >/dev/null 2>&1; then
+			echo applies
+		else
+			echo FAILS
+			fail=1
+		fi
+	done
+	return $fail
+}
+
+# Extract the kernel release to BR/check and apply linux/patches there.
+kernel_tree() {
+	tarball=$BR/dl/linux/linux-$linux_version.tar.xz
+	if [ ! -f "$tarball" ]; then
+		configure >/dev/null
+		br linux-source >/dev/null
+	fi
+	rm -rf "$BR/check"
+	mkdir -p "$BR/check"
+	tar -xf "$tarball" --strip-components=1 -C "$BR/check"
+	apply "$BR/check" "$work"/linux/patches/*.patch
+}
+
+# Compile the kernel of the board in BR/check, with the files that external.mk
+# and br2-external/linux/ copy.  Without the regulatory.db of the root.
+kernel_compile() {
+	tar -C "$work/linux" --exclude=./patches -cf - . | tar -C "$BR/check" -xf -
+	rm -rf "$BR/check-hosted"
+	mkdir -p "$BR/check-hosted"
+	cp -R "$work/external/esp-hosted-linux/host" "$BR/check-hosted/"
+	apply "$BR/check-hosted" "$ext"/package/esp-hosted-linux/*.patch
+	cp -R "$BR/check-hosted"/host/*.c "$BR/check-hosted/host/include" \
+		"$work/shared/esp32s31-hosted-shm.h" \
+		"$BR/check/drivers/net/wireless/espressif/esp_hosted/"
+	"$work/scripts/mkdefconfigs.sh" "$board"
+	fragments=$(sed -n 's/^BR2_LINUX_KERNEL_CONFIG_FRAGMENT_FILES="\(.*\)"/\1/p' \
+		"$ext/configs/${board}_defconfig" | sed "s,\$(BR2_EXTERNAL_ESP32S31_PATH),$ext,g")
+	(
+		cd "$BR/check"
+		export ARCH=riscv CROSS_COMPILE="${CROSS_COMPILE:-riscv64-linux-gnu-}"
+		# shellcheck disable=SC2086
+		scripts/kconfig/merge_config.sh -m "$ext/board/esp32s31/linux.config" \
+			$fragments >/dev/null
+		sed -i '/^CONFIG_EXTRA_FIRMWARE/d' .config
+		make -s olddefconfig
+		targets="Image dtbs"
+		! grep -q '^CONFIG_MODULES=y' .config || targets="$targets modules"
+		# shellcheck disable=SC2086
+		make -s -j"$(nproc)" KCFLAGS=-Werror $targets
+	)
+	echo "$board: the kernel compiles"
+}
+
 case ${1:?usage: $0 COMMAND} in
 rootfs)
 	configure
@@ -96,28 +158,15 @@ kernel)
 	"$ext/board/esp32s31/mklinuxsize.py" "$out/images/Image" "$out/images/linux.size"
 	copy
 	;;
-# At zero fuzz, and with GNU patch: the macOS patch is lenient.
 kernel-check)
-	tarball=$BR/dl/linux/linux-$linux_version.tar.xz
-	if [ ! -f "$tarball" ]; then
-		configure >/dev/null
-		br linux-source >/dev/null
-	fi
+	kernel_tree
 	rm -rf "$BR/check"
-	mkdir -p "$BR/check"
-	tar -xf "$tarball" --strip-components=1 -C "$BR/check"
-	fail=0
-	for p in "$work"/linux/patches/*.patch; do
-		printf '%-50s ' "${p##*/}"
-		if patch -d "$BR/check" -p1 -F0 -s -f <"$p" >/dev/null 2>&1; then
-			echo applies
-		else
-			echo FAILS
-			fail=1
-		fi
-	done
-	rm -rf "$BR/check"
-	exit $fail
+	;;
+# With the compiler of the distribution: minutes, not the hours of an image.
+kernel-compile)
+	kernel_tree
+	kernel_compile
+	rm -rf "$BR/check" "$BR/check-hosted"
 	;;
 defconfigs)
 	"$work/scripts/mkdefconfigs.sh"

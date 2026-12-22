@@ -1,5 +1,6 @@
 # The fast checks, for each push and pull request: the scripts, the defconfig
-# fragments, the tools, and the kernel patch series on a pristine tree.  The
+# fragments, the tools, and each patch series on a pristine tree.  Then a
+# compile of the kernel of each board with the compiler of Ubuntu.  The
 # images are built by the release workflow only.
 name: check
 
@@ -17,14 +18,17 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - name: Get Buildroot
-        run: git submodule update --init --depth 1 external/buildroot
+      - name: Get the submodules
+        run: git submodule update --init --depth 1
 
       - name: Install shellcheck
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends shellcheck
 
       - name: Check the scripts, the fragments and the tools
         run: make lint
+
+      - name: Apply the ESP-Hosted, OpenSBI and ESP-IDF patches
+        run: make patch-check
 
       - name: Cache the kernel tarball
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -34,3 +38,29 @@ jobs:
 
       - name: Apply the kernel patches to a pristine tree
         run: make kernel-check
+
+  kernel:
+    needs: check
+    runs-on: ubuntu-24.04
+    strategy:
+      matrix:
+        board: [esp32s31, coreboard1, korvo1]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Get the submodules
+        run: git submodule update --init --depth 1 external/buildroot external/esp-hosted-linux
+
+      - name: Install the compiler
+        run: >
+          sudo apt-get update && sudo apt-get install -y --no-install-recommends
+          gcc-riscv64-linux-gnu flex bison bc
+
+      - name: Get the kernel tarball
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: build/br/dl/linux
+          key: linux-${{ hashFiles('br2-external/patches/linux/linux.hash') }}
+
+      - name: Compile the kernel
+        run: make kernel-compile BOARD=${{ matrix.board }}

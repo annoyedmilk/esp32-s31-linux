@@ -353,8 +353,11 @@ make monitor BOARD=korvo1 SERIAL_PORT=/dev/cu.usbserial-XXXX
 - Files in `local-overlay/` go into the root of all builds. git ignores
   them.
 - `make lint` checks the shell scripts, the defconfig fragments and the
-  tools, and `make kernel-check` applies the kernel patches to a pristine
-  tree. They need no ESP-IDF, and CI runs them for each push.
+  tools. `make kernel-check` applies the kernel patches to a pristine tree,
+  and `make patch-check` the ESP-Hosted, OpenSBI and ESP-IDF patches. On
+  Linux, `make kernel-compile BOARD=...` compiles the kernel with
+  `riscv64-linux-gnu-gcc`, in minutes. They need no ESP-IDF, and CI runs
+  them for each push.
 - `make help` shows the targets.
 
 ## License

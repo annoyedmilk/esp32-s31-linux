@@ -89,11 +89,11 @@ OPENOCD_CFG ?= openocd/esp32s31-linux.cfg
 
 .DEFAULT_GOAL := help
 
-.PHONY: help version check lint ports build bootloader opensbi kernel \
-	defconfigs kernel-check kernel-clean kernel-vmlinux kernel-menuconfig \
-	kernel-saveconfig container-image br-volume rootfs rootfs-clean \
-	rootfs-menuconfig sdcard sdpart sdwrite sdroot flash monitor openocd \
-	clean
+.PHONY: help version check lint patch-check ports build bootloader opensbi \
+	kernel defconfigs kernel-check kernel-compile kernel-clean \
+	kernel-vmlinux kernel-menuconfig kernel-saveconfig container-image \
+	br-volume rootfs rootfs-clean rootfs-menuconfig sdcard sdpart sdwrite \
+	sdroot flash monitor openocd clean
 
 # The text after "##" of each target, and the lines that start with "##".
 help:
@@ -221,6 +221,15 @@ kernel: br-volume ## rebuild only the kernel
 
 kernel-check: br-volume ## dry-run the patch series on a pristine tree
 	@$(BUILDROOT) kernel-check
+
+# Finds a break in the drivers, for a new kernel or a new ESP-Hosted.
+ifneq ($(HOST_OS),Darwin)
+kernel-compile: ## compile the kernel of BOARD with riscv64-linux-gnu-gcc (Linux only)
+	@$(BUILDROOT) kernel-compile
+endif
+
+patch-check: ## apply the ESP-Hosted, OpenSBI and ESP-IDF patches to pristine trees
+	@scripts/patch-check.sh
 
 # By hand.  make kernel and make rootfs do this when the kernel inputs change.
 kernel-clean: br-volume ## extract the kernel again
