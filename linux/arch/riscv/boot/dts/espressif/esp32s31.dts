@@ -79,7 +79,7 @@
 
 			partition@800000 {
 				label = "data";
-				reg = <0x800000 0x1f0000>;
+				reg = <0x800000 0x1d0000>;
 			};
 		};
 	};
