@@ -1,0 +1,31 @@
+Subject: tty: serial: add the USB Serial/JTAG port of the ESP32-S31
+
+The driver is in linux/drivers/tty/serial/esp32s31_usb_serial.c.
+
+diff --git a/drivers/tty/serial/Kconfig b/drivers/tty/serial/Kconfig
+--- a/drivers/tty/serial/Kconfig
++++ b/drivers/tty/serial/Kconfig
+@@ -1605,6 +1605,15 @@
+ 	  ESP32-C6 generation.  The driver gives the ttyS serial console
+ 	  and an earlycon.  If you compile it as a module, the module name
+ 	  is esp32_uart.
++
++config SERIAL_ESP32S31_USB
++	bool "Espressif ESP32-S31 USB Serial/JTAG console"
++	depends on SOC_ESP32S31 || (COMPILE_TEST && OF)
++	select SERIAL_CORE
++	select SERIAL_CORE_CONSOLE
++	help
++	  The CDC-ACM port of the USB Serial/JTAG controller as ttyGS0.  It
++	  drops its output while no terminal reads it.
+ 
+ config SERIAL_MCTRL_GPIO
+ 	tristate
+diff --git a/drivers/tty/serial/Makefile b/drivers/tty/serial/Makefile
+--- a/drivers/tty/serial/Makefile
++++ b/drivers/tty/serial/Makefile
+@@ -99,3 +99,4 @@
+ obj-$(CONFIG_KGDB_SERIAL_CONSOLE) += kgdboc.o
+ obj-$(CONFIG_SERIAL_NUVOTON_MA35D1) += ma35d1_serial.o
+ obj-$(CONFIG_SERIAL_ESP32)		+= esp32_uart.o
++obj-$(CONFIG_SERIAL_ESP32S31_USB)	+= esp32s31_usb_serial.o
