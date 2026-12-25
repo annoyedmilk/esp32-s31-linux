@@ -43,6 +43,7 @@ struct usj_port {
 	struct uart_port port;
 	struct timer_list stall;
 	bool absent;		/* the host does not read: drop the output */
+	bool full;		/* the last packet was full: end the transfer */
 };
 
 static struct usj_port usj;
@@ -74,7 +75,7 @@ static void usj_drop(struct uart_port *port)
 /* Called with the port lock held. */
 static void usj_transmit(struct uart_port *port)
 {
-	bool sent = false;
+	bool sent = false, stopped;
 	u8 ch;
 
 	while (usj_tx_free(port)) {
@@ -88,14 +89,20 @@ static void usj_transmit(struct uart_port *port)
 		writel(ch, port->membase + EP1_REG);
 		sent = true;
 	}
-	if (sent) {
+	/*
+	 * The host keeps the data of a full packet until a shorter packet comes.
+	 * After the last full packet, a flush of the empty FIFO sends 0 bytes.
+	 */
+	if (sent || (usj.full && usj_tx_free(port))) {
+		usj.full = !usj_tx_free(port);
 		usj_flush(port);
 		usj.absent = false;
 	}
 	if (kfifo_len(&port->state->port.xmit_fifo) < WAKEUP_CHARS)
 		uart_write_wakeup(port);
 
-	if (uart_tx_stopped(port) || kfifo_is_empty(&port->state->port.xmit_fifo)) {
+	stopped = uart_tx_stopped(port) || kfifo_is_empty(&port->state->port.xmit_fifo);
+	if (stopped && !port->x_char && !usj.full) {
 		usj_irq_enable(port, INT_IN_EMPTY, false);
 	} else if (usj.absent) {
 		usj_drop(port);
@@ -144,7 +151,7 @@ static irqreturn_t usj_interrupt(int irq, void *data)
 
 static unsigned int usj_tx_empty(struct uart_port *port)
 {
-	return usj.absent || usj_tx_free(port) ? TIOCSER_TEMT : 0;
+	return usj.absent || (!usj.full && usj_tx_free(port)) ? TIOCSER_TEMT : 0;
 }
 
 static void usj_set_mctrl(struct uart_port *port, unsigned int mctrl)
@@ -156,9 +163,9 @@ static unsigned int usj_get_mctrl(struct uart_port *port)
 	return TIOCM_CAR | TIOCM_DSR | TIOCM_CTS;
 }
 
+/* usj_transmit() looks at uart_tx_stopped(), and ends the transfer first. */
 static void usj_stop_tx(struct uart_port *port)
 {
-	usj_irq_enable(port, INT_IN_EMPTY, false);
 }
 
 static void usj_stop_rx(struct uart_port *port)
@@ -174,6 +181,7 @@ static int usj_startup(struct uart_port *port)
 		return ret;
 	guard(uart_port_lock_irqsave)(port);
 	writel(INT_IN_EMPTY, port->membase + INT_CLR_REG);
+	usj.full = false;
 	usj_irq_enable(port, INT_OUT_RECV, true);
 	return 0;
 }
@@ -222,23 +230,29 @@ static const struct uart_ops usj_ops = {
 };
 
 /* Interrupts can be off here, so jiffies can stand still: poll with a delay. */
-static void usj_console_putchar(struct uart_port *port, unsigned char ch)
+static bool usj_console_wait(struct uart_port *port)
 {
 	u32 conf;
 
 	if (!usj_tx_free(port)) {
 		if (usj.absent)
-			return;
+			return false;
 		usj_flush(port);
 		if (readl_poll_timeout_atomic(port->membase + EP1_CONF_REG, conf,
 					      conf & EP1_IN_FREE, 10,
 					      STALL_MS * USEC_PER_MSEC)) {
 			usj.absent = true;
-			return;
+			return false;
 		}
 	}
 	usj.absent = false;
-	writel(ch, port->membase + EP1_REG);
+	return true;
+}
+
+static void usj_console_putchar(struct uart_port *port, unsigned char ch)
+{
+	if (usj_console_wait(port))
+		writel(ch, port->membase + EP1_REG);
 }
 
 static void usj_console_write(struct console *co, const char *s, unsigned int count)
@@ -252,7 +266,8 @@ static void usj_console_write(struct console *co, const char *s, unsigned int co
 	else
 		uart_port_lock_irqsave(port, &flags);
 	uart_console_write(port, s, count, usj_console_putchar);
-	if (usj_tx_free(port))
+	/* After a full packet, this sends the one with 0 bytes. */
+	if (usj_console_wait(port))
 		usj_flush(port);
 	if (locked)
 		uart_port_unlock_irqrestore(port, flags);
