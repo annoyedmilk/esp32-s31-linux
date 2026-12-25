@@ -1,7 +1,12 @@
-Subject: tty: serial: add the USB Serial/JTAG port of the ESP32-S31
+From: Marco Müller <hello@annoyedmilk.ch>
+Subject: [PATCH] tty: serial: add the USB Serial/JTAG port of the ESP32-S31
 
-The driver is in linux/drivers/tty/serial/esp32s31_usb_serial.c.
+The native USB port of the chip has a CDC-ACM serial port, which gives a
+board without a USB-UART bridge a console.  Add its driver to the serial
+Kconfig and Makefile.
 
+Upstream: not sent
+---
 diff --git a/drivers/tty/serial/Kconfig b/drivers/tty/serial/Kconfig
 --- a/drivers/tty/serial/Kconfig
 +++ b/drivers/tty/serial/Kconfig
