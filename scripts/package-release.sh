@@ -95,6 +95,9 @@ fi
 # The port with the main console: the first one of CONSOLE.
 port="UART port"
 [ "${CONSOLE%% *}" != usb ] || port="native USB port (USB Serial/JTAG)"
+port_note=
+[ -z "$PORT_NOTE" ] || port_note="   $PORT_NOTE
+"
 community=
 [ "$STATUS" = tested ] || community="
 This build is not tested on hardware.  Please report how it runs:
@@ -106,7 +109,7 @@ ESP32-S31 Linux $version for $TITLE
 $community
 1. Install the tested esptool:  pip install "esptool==$esptool_version"
 2. Connect the $port of the board and flash:
-     esptool --chip esp32s31 -p PORT -b 921600 write-flash 0x0 flash.bin
+${port_note}     esptool --chip esp32s31 -p PORT -b 921600 write-flash 0x0 flash.bin
 ${disk_step}$last. Open a terminal on the same port at 115200 baud and push reset.
    You are root.
 

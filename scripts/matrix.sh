@@ -49,7 +49,7 @@ load() {
 	BUILD=$1 board=$2 MEM=$3
 	# env_of prints some of these for the other scripts.
 	# shellcheck disable=SC2034
-	TITLE='' ROOTFS='' DTS='' CONSOLE='' PANEL='' TESTED='' DISK_TEXT='' ROOTARGS=''
+	TITLE='' ROOTFS='' DTS='' CONSOLE='' PANEL='' TESTED='' DISK_TEXT='' PORT_NOTE='' ROOTARGS=''
 	# shellcheck source=boards/esp32s31.conf
 	. "./boards/$board.conf"
 	[ -f "memory/$MEM.conf" ] || die "$BUILD: no memory/$MEM.conf"
@@ -79,7 +79,7 @@ load() {
 
 env_of() {
 	load "$1"
-	for v in BUILD TITLE STATUS ROOTFS ROOT DISK_TEXT DTS CONSOLE USB_CONSOLE \
+	for v in BUILD TITLE STATUS ROOTFS ROOT DISK_TEXT PORT_NOTE DTS CONSOLE USB_CONSOLE \
 		LCD FLASH_MB PSRAM_MB PARTITIONS BOOTARGS; do
 		eval "echo \"$v='\$$v'\""
 	done
