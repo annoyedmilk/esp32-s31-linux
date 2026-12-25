@@ -230,7 +230,7 @@
 		};
 
 		uart0: serial@2038a000 {
-			compatible = "esp,esp32s3-uart";
+			compatible = "esp,esp32s31-uart";
 			reg = <0x2038a000 0x1000>;
 			interrupt-parent = <&clic>;
 			interrupts = <32 9 IRQ_TYPE_LEVEL_HIGH>;

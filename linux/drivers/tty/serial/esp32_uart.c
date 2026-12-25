@@ -91,7 +91,7 @@ struct esp32_port {
 };
 
 static const struct of_device_id esp32_uart_dt_ids[] = {
-	{ .compatible = "esp,esp32s3-uart" },
+	{ .compatible = "esp,esp32s31-uart" },
 	{ /* sentinel */ }
 };
 MODULE_DEVICE_TABLE(of, esp32_uart_dt_ids);
@@ -512,7 +512,7 @@ static int __init esp32s3_uart_early_console_setup(struct earlycon_device *devic
 	return 0;
 }
 
-OF_EARLYCON_DECLARE(esp32s3uart, "esp,esp32s3-uart",
+OF_EARLYCON_DECLARE(esp32s31uart, "esp,esp32s31-uart",
 		    esp32s3_uart_early_console_setup);
 
 static struct uart_driver esp32_uart_reg = {
