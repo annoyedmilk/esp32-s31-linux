@@ -6,7 +6,7 @@
 
 在乐鑫 ESP32-S31 上运行 Linux 7.3.10 和 OpenSBI 1.9。ESP32-S31 是一款微控制器，
 有两个 320 MHz 的 RV32 hart 和 512 KiB SRAM。Linux 在 hart 1 上运行，使用
-16 MiB 八线 PSRAM。hart 0 运行 ESP-Hosted 无线固件，提供 Wi-Fi、蓝牙和
+16 或 32 MiB 八线 PSRAM。hart 0 运行 ESP-Hosted 无线固件，提供 Wi-Fi、蓝牙和
 Thread。标准内核加上一小组补丁即可启动 Buildroot 用户空间：shell、
 `wpa_supplicant`、BlueZ、SSH、USB 等。
 
@@ -16,14 +16,14 @@ ESP ROM -> ESP-IDF 2nd stage -> loader (hart 0) -> OpenSBI (hart 1) -> Linux (ha
 
 ![ESP32-S31-Korvo-1 上的 fastfetch](docs/fastfetch.svg)
 
-[docs/internals.md](docs/internals.md)（英文）说明移植的工作原理和代码位置。
+[docs/internals.md](docs/internals.md)（英文）说明移植的工作原理、代码位置，以及芯片和开发板官方文档的链接。
 [CHANGELOG.md](CHANGELOG.md)（英文）列出每个版本的更改。
 
 ## 快速开始
 
-共有 12 种构建，均需要至少 16 MB Flash 和 16 MB PSRAM。最后一列为“否”的构建可以
-编译，但尚未在硬件上运行过：请提交 issue 告知结果。每种构建都有文件
-`*-<build>-flash.zip`。
+共有 12 种构建，均需要至少 16 MB Flash 和 16 MB PSRAM。N32R16 表示 32 MB Flash 和
+16 MB PSRAM。最后一列为“否”的构建可以编译，但尚未在硬件上运行过：请提交 issue
+告知结果。每种构建都有文件 `*-<build>-flash.zip`。
 
 | 开发板 | 构建 | 根文件系统 | 终端 | 已测试 |
 | --- | --- | --- | --- | --- |
@@ -46,9 +46,8 @@ ESP ROM -> ESP-IDF 2nd stage -> loader (hart 0) -> OpenSBI (hart 1) -> Linux (ha
    （版本见 `bootloader/esptool.version`）。
 3. 连接“终端”一列中的第一个端口。“原生 USB”是芯片的 USB Serial/JTAG 端口，在
    Linux 中为 `ttyGS0`。FeatherS31 上电后需按 USB 按键切换到 Serial/JTAG。
-   Korvo-1 上是 UART Type-C 口。Korvo-1 和
-   Function-CoreBoard-1 的 USB 转串口芯片是 CP2102N，部分
-   Function-CoreBoard-1 使用 CH9102X。
+   Korvo-1 上是 UART Type-C 口。Korvo-1 和 Function-CoreBoard-1 的 USB 转串口芯片
+   是 CP2102N，部分 Function-CoreBoard-1 使用 CH9102X。
 4. 烧录：`esptool --chip esp32s31 -p PORT -b 921600 write-flash 0x0 flash.bin`
 5. 写入磁盘镜像，例如使用 [Etcher](https://etcher.io/)。磁盘上的所有数据都会丢失。
    “根文件系统”一列给出镜像名：`disk-sd` 即文件 `*-disk-sd.img.xz`。
@@ -56,7 +55,7 @@ ESP ROM -> ESP-IDF 2nd stage -> loader (hart 0) -> OpenSBI (hart 1) -> Linux (ha
 6. 在同一端口打开终端，波特率 115200。按复位键。控制台显示
    `=== ESP32-S31 Linux / Buildroot ===` 后，即以 root 身份登录。
 
-Korvo-1 的 LCD 也显示一个控制台。连接 USB 键盘并在 `tty1` 上登录，会启动
+Korvo-1 和 Touch-LCD-4.3C 的 LCD 也显示一个控制台。连接 USB 键盘并在 `tty1` 上登录，会启动
 一个 `tmux` 桌面。
 
 ### Wi-Fi
@@ -92,16 +91,24 @@ mkdir -p /root/.ssh && chmod 700 /root/.ssh && echo 'ssh-ed25519 AAAA... you@hos
 
 ## 功能
 
-下表列出三种已测试的开发板。Zero 和 FeatherS31 与 `esp32s31` 相同，另有 RGB LED
-（GPIO60、GPIO45）。WeAct 与 `korvo1` 相同，但没有 LCD 和触摸，RGB LED 在 GPIO42 上，
-高速 USB 口是设备而不是主机。Touch-LCD-4.3C 与 `korvo1` 相同，触摸为 GT911，另有 RTC，但没有 RGB LED。
+功能表列出三种已测试的开发板。其他开发板与其中之一类似：
 
-| 功能 | `esp32s31` | `coreboard1` | `korvo1` |
+| 开发板 | 类似于 | 差异 |
+| --- | --- | --- |
+| Waveshare Zero | 单独模组 | RGB LED 在 GPIO60 上，没有高速 USB 口 |
+| FeatherS31[D] | 单独模组 | RGB LED 在 GPIO45 上，蓝色 LED 在 GPIO13 上，两条 I2C 总线，电池电量计 |
+| WeAct | `korvo1` | 没有 LCD、触摸和 USB 主机；RGB LED 在 GPIO42 上；与单独模组一样有原生 USB 控制台和到电脑的以太网 |
+| Touch-LCD-4.3C | `korvo1` | 触摸控制器为 GT911，有 RTC，红色 LED 代替 RGB LED |
+
+“磁盘开发板”是根文件系统位于存储卡或 U 盘上的开发板：`weact-s31a`、
+`waveshare-lcd43c`、`korvo1` 和 `coreboard1`。
+
+| 功能 | 单独模组（`esp32s31-*`） | `coreboard1` | `korvo1` |
 | --- | --- | --- | --- |
 | 根文件系统 | Flash 中的 squashfs，带可写的 UBIFS overlay | U 盘上的 ext4 | microSD 卡上的 ext4 |
 | 持久化 | 所有文件：overlay 位于 Flash 中 | U 盘上的所有文件 | 卡上的所有文件 |
 | Swap | zram（6 MiB） | 先 zram，再用 U 盘 p3 上的 64 MiB | 先 zram，再用卡 p3 上的 64 MiB |
-| Linux 可用内存（MemTotal） | 约 11.6 MiB | 约 11.1 MiB | 10.4 MiB |
+| Linux 可用内存（MemTotal，v1.0.0，16 MB PSRAM） | 约 11.6 MiB | 约 11.1 MiB | 10.4 MiB |
 | UART 控制台（`ttyS0`），可用 `stty` 设为 9767 波特至 5 Mbaud | 是 | 是 | 是 |
 | 原生 USB 口上的控制台（`ttyGS0`）和 JTAG | 是 | 是 | 否：LCD 占用这些引脚 |
 | LCD 控制台、USB 键盘、tmux 桌面、触摸（GT1151） | 否 | 否 | 是 |
@@ -129,13 +136,14 @@ mkdir -p /root/.ssh && chmod 700 /root/.ssh && echo 'ssh-ed25519 AAAA... you@hos
 
 说明：
 
-- Korvo-1 和 Function-CoreBoard-1 没有根磁盘时无法启动，内核会一直等待磁盘。
+- 磁盘开发板没有根磁盘时无法启动，内核会一直等待磁盘。
 - `/etc/os-release` 中的 `IMAGE_VERSION` 是根文件系统的版本。引导程序在启动日志
-  开头以 `App version` 打印 flash 镜像的版本。在 Korvo-1 和 Function-CoreBoard-1
-  上，二者分别更新：flash 镜像和磁盘须来自同一发布版本。在 Korvo-1 上，内核
-  还从存储卡加载其模块。
-- 单独使用模组时，运行 `flash_erase /dev/mtd1 0 0` 再重启，可将根文件系统
-  恢复为镜像状态。`make flash` 不写入 `data` 分区，因此更新后 overlay 保留。
+  开头以 `App version` 打印 flash 镜像的版本。在磁盘开发板上，二者分别更新：
+  flash 镜像和磁盘须来自同一发布版本。在带 LCD 的开发板上，内核还从存储卡加载其
+  模块。
+- 根文件系统在 Flash 中时，运行 `flash_erase /dev/mtd1 0 0` 再重启，可将根文件系统
+  恢复为镜像状态。`flash.bin` 和 `make flash` 不写入 `data` 分区，因此更新后
+  overlay 保留。
 - `poweroff` 使芯片进入 Deep-sleep 模式，只有复位键能再次启动它。
 - 无线固件发生致命错误时会重启整个芯片，Linux 也随之重启且不执行 sync，与断电
   相同：尚未写入 flash 或磁盘的数据会丢失。
@@ -148,20 +156,22 @@ mkdir -p /root/.ssh && chmod 700 /root/.ssh && echo 'ssh-ed25519 AAAA... you@hos
 - 没有音频和摄像头驱动。
 - 内核没有 kallsyms、debugfs、ftrace、perf events、`/proc/config.gz`、
   core dump 和 `/dev/mem`：它们占用 RAM。内核 oops 只显示地址，不显示函数名。
-  在 Korvo-1 上，模块可以加载但不能卸载（没有 `rmmod`），内核只导出其自身
+  在带 LCD 的开发板上，模块可以加载但不能卸载（没有 `rmmod`），内核只导出其自身
   模块使用的符号（`TRIM_UNUSED_KSYMS`）：需要其他符号的树外模块无法加载。
 - 请使用能提供足够电流的电源。在电脑的 USB 端口上，Korvo-1 在负载下出现过
   一次欠压复位和一次电源毛刺复位。
 
 ## 用户空间
 
-| 构建 | 软件包 |
+各开发板共用四个根文件系统（第一个表格中的“根文件系统”一列）。
+
+| 根文件系统 | 软件包 |
 | --- | --- |
-| 所有开发板 | BusyBox、Dropbear、带 CA 证书包的 OpenSSL、`wpa_supplicant`（WPA3、EAP、接入点）及 `wpa_cli` 和 `wpa_passphrase`、`iw`、`curl`、`iperf3`、libgpiod 2 工具、BlueZ（`bluetoothd`、`bluetoothctl`）、Lua、带防火墙的 `nft`、SFTP 服务器、`pinctrl`、`ble-ha`、`wg` |
-| `esp32s31` 另有 | MTD 工具（`mtdinfo`、`flash_erase`） |
-| `coreboard1` 和 `korvo1` 另有 | `mosquitto_pub`、`mosquitto_sub`、`hostapd`、传统 BlueZ 工具（`hciconfig`、`hcitool`）、OpenThread（`ot-daemon`、`ot-ctl`）、`thread-relay`、bash、coreutils、vim、nano、file、htop、fastfetch、strace、`gdbserver`、tcpdump、links、MicroPython、tmux、nnn、ncdu、sqlite3、e2fsprogs、dosfstools |
-| `coreboard1` 另有 | `ethtool` |
-| `korvo1` 另有 | `gpm`、`irssi`、`evtest` |
+| 全部 | BusyBox、Dropbear、带 CA 证书包的 OpenSSL、`wpa_supplicant`（WPA3、EAP、接入点）及 `wpa_cli` 和 `wpa_passphrase`、`iw`、`curl`、`iperf3`、libgpiod 2 工具、BlueZ（`bluetoothd`、`bluetoothctl`）、Lua、带防火墙的 `nft`、SFTP 服务器、`pinctrl`、`ble-ha`、`wg` |
+| `flash` 另有 | MTD 工具（`mtdinfo`、`flash_erase`） |
+| `disk-sd`、`disk-panel` 和 `disk-usb` 另有 | `mosquitto_pub`、`mosquitto_sub`、`hostapd`、传统 BlueZ 工具（`hciconfig`、`hcitool`）、OpenThread（`ot-daemon`、`ot-ctl`）、`thread-relay`、bash、coreutils、vim、nano、less、file、tree、bc、htop、fastfetch、strace、`gdbserver`、tcpdump、links、MicroPython、tmux、nnn、ncdu、sqlite3、e2fsprogs、dosfstools |
+| `disk-usb` 另有 | `ethtool` |
+| `disk-panel` 另有 | `gpm`、`irssi`、`evtest` |
 
 `/etc/motd` 列出入门命令。`/usr/share/examples` 中有示例脚本。
 
@@ -185,9 +195,9 @@ mkdir -p /root/.ssh && chmod 700 /root/.ssh && echo 'ssh-ed25519 AAAA... you@hos
     `ha-bluetooth.sh off` 结束代理。代理只提供广播数据：Home Assistant
     不能通过它连接设备。已用 Home Assistant 2026.12.3 测试。
   - 当开发板没有网络时（没有 Wi-Fi 网络，也没有默认路由，例如通过以太网），
-    范围内的任何设备都可以通过蓝牙 LE 上的 Improv Wi-Fi 为开发板设置网络。只有在 30 秒内获得地址时，开发板才会保留
-    该网络。`IMPROV=no` 关闭此功能。
-- **Thread**（Function-CoreBoard-1、Korvo-1）。`thread-start [eth0]` 在
+    范围内的任何设备都可以通过蓝牙 LE 上的 Improv Wi-Fi 为开发板设置网络。只有在
+    30 秒内获得地址时，开发板才会保留该网络。`IMPROV=no` 关闭此功能。
+- **Thread**（磁盘开发板）。`thread-start [eth0]` 在
   `wlan0` 或 `eth0` 上启动边界路由器；`thread-start stop` 将其停止。
   `ot-ctl dataset init new`、`ot-ctl dataset commit active`、
   `ot-ctl ifconfig up` 和 `ot-ctl thread start` 组建网络。`ot-ctl state`
@@ -215,7 +225,7 @@ mkdir -p /root/.ssh && chmod 700 /root/.ssh && echo 'ssh-ed25519 AAAA... you@hos
   OpenThread Border Router 集成。Home Assistant OS 的 OpenThread Border
   Router 应用（一个占位设备，并将 `network_device` 设为
   `BOARD_ADDRESS:6638`）尚未测试。
-- **MQTT**（Function-CoreBoard-1、Korvo-1）。`mosquitto_pub` 和
+- **MQTT**（磁盘开发板）。`mosquitto_pub` 和
   `mosquitto_sub` 收发消息，支持 TLS（端口 8883；TLS 需要正确的时间）。
   `/etc/default/mqtt`（权限 600）包含代理服务器、用户名、密码、客户端 ID
   和 CA 文件。`/usr/share/examples/mqtt-report.sh` 向 Home Assistant 发送
@@ -225,8 +235,8 @@ mkdir -p /root/.ssh && chmod 700 /root/.ssh && echo 'ssh-ed25519 AAAA... you@hos
 - **GPIO。** `gpiodetect`、`gpioinfo`、
   `gpioget --numeric -c gpiochip0 PIN`、`gpioset -t0 -c gpiochip0 PIN=1`、
   `/usr/share/examples/gpio.sh PIN [0|1]`。内核拒绝使用保留引脚。
-  `pinctrl get 47`、`pinctrl -p get`（Function-CoreBoard-1 上为 J2 引脚，其他为模组的焊盘）、`pinctrl funcs 8` 和
-  `pinctrl set 47 op dh` 显示和设置功能、上下拉和电平。`set` 绕过内核驱动
+  `pinctrl get 47`、`pinctrl -p get`（Function-CoreBoard-1 上为 J2 引脚，其他为
+  模组的焊盘）、`pinctrl funcs 8` 和 `pinctrl set 47 op dh` 显示和设置功能、上下拉和电平。`set` 绕过内核驱动
   直接写寄存器：只用于调试。更多信息见 `pinctrl -h`。
   `/usr/share/examples/gpio-watch.sh PIN [rising|falling|both]` 打印每个
   边沿。`/usr/share/examples/button.sh PIN COMMAND` 在每次按下接到 GND 的
@@ -236,21 +246,22 @@ mkdir -p /root/.ssh && chmod 700 /root/.ssh && echo 'ssh-ed25519 AAAA... you@hos
   自带的器件写入。在 Function-CoreBoard-1 上，总线 0 是 ESP_I2C。要接排针
   J2 上的器件，在 `esp32s31_coreboard1.dts` 中把 `&i2c1` 设为
   `status = "okay"`（SDA 在第 13 脚，SCL 在第 14 脚），并加 4.7 kΩ 上拉
-  电阻到 3V3。单独模组在 `esp32s31.dts` 中有一个 GPIO47 和 GPIO48 上的示例
-  总线。修改设备树后运行 `make firmware` 即可，不需要新内核。
+  电阻到 3V3。单独模组在 GPIO47 和 GPIO48 上也有这样的示例总线
+  （`esp32s31.dts`），Zero 则在 GPIO0 和 GPIO1 上
+  （`esp32s31_waveshare_zero.dts`）。修改设备树后运行 `make firmware` 即可，不需要新内核。
 - **LED**（带 WS2812 的开发板）。
   `/usr/share/examples/led.sh R G B`（0 到 255）设置 WS2812：它写入
   `/sys/class/leds/rgb:status` 的 `multi_intensity` 和 `brightness`。在
-  Korvo-1 上，`micropython /usr/share/examples/led.py R G B` 作用相同。
+  Korvo-1 上，也可用 `micropython /usr/share/examples/led.py R G B`。
   `/etc/default/led` 中的 `LED_TRIGGER`（`heartbeat`、`timer`、
   `default-on`、带 `LED_NETDEV` 的 `netdev`、`panic`）和 `LED_COLOR` 使
   LED 显示状态。
-- **USB 线连接电脑**（单独模组、FeatherS31、WeAct）。把高速 USB 口（不是控制台
+- **到电脑的以太网**（单独模组、FeatherS31、WeAct）。把高速 USB 口（不是控制台
   所在的口）接到 Linux 或 macOS 电脑。电脑得到地址 10.55.0.1，开发板为
   `10.55.0.2`：`ssh root@10.55.0.2`。FeatherS31 只有一个接口：上电后为高速 USB
-  口，按下 USB 按键后变为控制台。每次启动的 MAC 地址都不同。Windows 没有
+  口（粉色 LED 亮），按下 USB 按键后变为控制台。每次启动的 MAC 地址都不同。Windows 没有
   该设备（CDC ECM）的驱动。
-- **网络。** 在 Korvo-1 上，USB 以太网适配器（CDC ECM 或 NCM、ASIX
+- **以太网适配器**（带 LCD 的开发板）。USB 以太网适配器（CDC ECM 或 NCM、ASIX
   AX88179、Realtek RTL8152 或 RTL8153）成为 `eth0` 并通过 DHCP 获取地址。
   `/usr/share/examples/report.sh URL` 通过 HTTPS 发送运行时间和空闲内存。
 - **WireGuard。** `/usr/share/examples/wg-setup.sh [PORT]` 生成密钥对和
@@ -261,29 +272,29 @@ mkdir -p /root/.ssh && chmod 700 /root/.ssh && echo 'ssh-ed25519 AAAA... you@hos
   `/etc/init.d/S42wireguard restart`。`wg show` 显示握手。CPU 限制吞吐量。
 - **防火墙。** `/etc/nftables.conf` 在启动时加载。开发板接受 ping、mDNS、
   SSH、DHCP 回复，以及磁盘开发板上的 Thread Mesh 流量和边界代理（UDP 49191
-  和 49192）。以下端口只在对应功能运行时打开：接入点上的 DHCP（UDP 67）、
+  和 49192）。以下端口只在对应功能运行时打开：接入点和到电脑的 USB 口上的 DHCP（UDP 67）、
   `wg0` 的 `ListenPort`、面向 `BT_PROXY_ALLOW` 的 TCP 6053，以及面向
   `RELAY_ALLOW` 的 TCP 6638。防火墙丢弃并记录所有其他新连接。
   `nft insert rule inet filter input tcp dport 8080 accept` 打开一个端口，
   直到下次重启；在该文件中加一行可永久保留。
 - **网页。** 打开端口 8080，然后
   `httpd -p 8080 -h /usr/share/examples/www` 提供一个可设置引脚的网页，在
-  磁盘板上还可设置 LED。网页没有密码：只在可信的网络中打开该端口。
+  磁盘开发板上还可设置 LED。网页没有密码：只在可信的网络中打开该端口。
 - **开机自启动。** 开发板运行磁盘 p1 上的 `autostart.sh`（卡为
   `/mnt/sd`，U 盘为 `/mnt/usb`），或
   `/root/autostart.sh`。输出保存在 `/tmp/autostart.log`。
   `/usr/share/examples/autostart.sh` 是模板。
   `scp file root@<address>:/mnt/sd/` 可将文件复制到 p1。
-- **Korvo-1。** `/usr/share/examples/touch.sh` 打印触摸事件。在 LCD 上的
+- **LCD。** `/usr/share/examples/touch.sh` 打印触摸事件。在 LCD 上的
   tmux 中：`Ctrl-b c` 打开新窗口，`Ctrl-b n` 切换到下一个窗口，`Ctrl-b %`
   和 `Ctrl-b "` 分屏，`Ctrl-b d` 退出登录。内核消息显示在 `tty2`
   （`Alt-F2`，用 `Alt-F1` 返回）。
 - **恢复。** 内核崩溃 10 秒后，或用户空间停止 60 秒后，开发板自动重启
   （`/etc/init.d/S15watchdog stop` 将其关闭）。SysRq 可通过
   `/proc/sysrq-trigger` 使用：`s` 同步，`u` 以只读方式重新挂载，`b` 重启。
-  崩溃或看门狗重启后，崩溃日志位于磁盘 p1 的 `crash/` 中（单独模组上为
+  崩溃或看门狗重启后，崩溃日志位于磁盘 p1 的 `crash/` 中（根文件系统在 Flash 中时为
   `/root/crash`）。复位键和断电会清除它。
-- **时间。** 开发板没有 RTC。`ntpd` 使用 DHCP 提供的 NTP 服务器和
+- **时间。** 只有 Touch-LCD-4.3C 有 RTC。`ntpd` 使用 DHCP 提供的 NTP 服务器和
   `/etc/default/ntp` 中的 `NTP_SERVERS`（`pool.ntp.org`）；`NTP=no` 将其
   关闭。时钟为 UTC。用 `/etc/default/tz` 中的 POSIX 字符串设置本地时区，
   例如 `TZ="CST-8"`；在磁盘开发板上也可以用
@@ -317,8 +328,7 @@ make monitor BOARD=korvo1 SERIAL_PORT=/dev/cu.usbserial-XXXX
 
 - `BOARD` 选择构建：`make boards` 列出全部，默认为 `esp32s31-n16r16`。输出位于
   `build/<build>/`。
-- 各开发板共用四个根文件系统：`flash`、`sd`、`panel` 和 `usb`，位于
-  `build/rootfs/`。`make rootfs` 构建 `BOARD` 所用的根文件系统，`make firmware`
+- 四个根文件系统 `flash`、`sd`、`panel` 和 `usb` 位于 `build/rootfs/`。`make rootfs` 构建 `BOARD` 所用的根文件系统，`make firmware`
   构建加载程序、OpenSBI 和设备树。
 - `make build` 在主机上构建加载程序和 OpenSBI，用 Buildroot 构建内核、rootfs
   和磁盘镜像（在 macOS 上在容器中运行）。

@@ -4,7 +4,7 @@ English | [简体中文](README.zh-CN.md)
 
 Linux 7.3.10 and OpenSBI 1.9 on the Espressif ESP32-S31, a microcontroller
 with two RV32 harts at 320 MHz and 512 KiB of SRAM. Linux runs on hart 1
-in the 16 MiB octal PSRAM. Hart 0 runs the ESP-Hosted radio firmware for
+in 16 or 32 MiB of octal PSRAM. Hart 0 runs the ESP-Hosted radio firmware for
 Wi-Fi, Bluetooth and Thread. A stock kernel with a small patch set boots a
 Buildroot userspace: a shell, `wpa_supplicant`, BlueZ, SSH, USB and more.
 
@@ -14,16 +14,16 @@ ESP ROM -> ESP-IDF 2nd stage -> loader (hart 0) -> OpenSBI (hart 1) -> Linux (ha
 
 ![fastfetch on the ESP32-S31-Korvo-1](docs/fastfetch.svg)
 
-[docs/internals.md](docs/internals.md) tells how the port works and where
-the code is. [CHANGELOG.md](CHANGELOG.md) lists the changes of each
-release.
+[docs/internals.md](docs/internals.md) tells how the port works, where the
+code is, and where the official documents of the chip and the boards are.
+[CHANGELOG.md](CHANGELOG.md) lists the changes of each release.
 
 ## Quick start
 
-There are 12 builds. A build needs 16 MB or more of flash and of PSRAM. The
-builds with "no" in the last column compile, but nobody ran them on hardware:
-please open an issue and tell how it goes. Each build has a file
-`*-<build>-flash.zip`.
+There are 12 builds. Each needs at least 16 MB of flash and 16 MB of PSRAM.
+N32R16 is 32 MB of flash and 16 MB of PSRAM. The builds with "no" in the last
+column compile, but nobody ran them on hardware: please open an issue and
+tell how it goes. Each build has a file `*-<build>-flash.zip`.
 
 | Board | Build | Root | Terminal | Tested |
 | --- | --- | --- | --- | --- |
@@ -58,8 +58,8 @@ please open an issue and tell how it goes. Each build has a file
 6. Open a terminal on the same port at 115200 baud. Push reset. When the
    console shows `=== ESP32-S31 Linux / Buildroot ===`, you are root.
 
-On the Korvo-1, the LCD also shows a console. Connect a USB keyboard and
-log in on `tty1`: it starts a `tmux` desktop.
+On the Korvo-1 and the Touch-LCD-4.3C, the LCD also shows a console. Connect
+a USB keyboard and log in on `tty1`: it starts a `tmux` desktop.
 
 ### Wi-Fi
 
@@ -96,19 +96,25 @@ on your computer. For your own builds, put the key into
 
 ## Features
 
-The table has the three tested boards. The Zero and the FeatherS31 are as
-`esp32s31`, with an RGB LED (GPIO60 and GPIO45); the Zero has no high-speed
-USB port. The WeAct board is as `korvo1` without the LCD and touch, with the
-RGB LED on GPIO42, and its high-speed USB port is a device, not a host. The
-Touch-LCD-4.3C is as `korvo1`, with a GT911 for touch and an RTC, but no RGB
-LED.
+The table has the three boards that are tested. The others are like one of
+them:
 
-| Feature | `esp32s31` | `coreboard1` | `korvo1` |
+| Board | Like | Differences |
+| --- | --- | --- |
+| Waveshare Zero | the module alone | RGB LED on GPIO60, no high-speed USB port |
+| FeatherS31[D] | the module alone | RGB LED on GPIO45, blue LED on GPIO13, two I2C buses, battery gauge |
+| WeAct | `korvo1` | no LCD, touch or USB host; RGB LED on GPIO42; the native USB console and Ethernet to a PC, as the module alone |
+| Touch-LCD-4.3C | `korvo1` | GT911 touch controller, RTC, a red LED instead of the RGB LED |
+
+The "disk boards" are those with their root on a card or a USB stick:
+`weact-s31a`, `waveshare-lcd43c`, `korvo1` and `coreboard1`.
+
+| Feature | Module alone (`esp32s31-*`) | `coreboard1` | `korvo1` |
 | --- | --- | --- | --- |
 | Root | squashfs in the flash, with a writable UBIFS overlay | ext4 on the USB stick | ext4 on the microSD card |
 | Persistence | All files: the overlay is in the flash | All files on the stick | All files on the card |
 | Swap | zram (6 MiB) | zram, then 64 MiB on p3 of the stick | zram, then 64 MiB on p3 of the card |
-| RAM for Linux (MemTotal) | about 11.6 MiB | about 11.1 MiB | 10.4 MiB |
+| RAM for Linux (MemTotal, v1.0.0, 16 MB of PSRAM) | about 11.6 MiB | about 11.1 MiB | 10.4 MiB |
 | UART console (`ttyS0`), 9767 baud to 5 Mbaud with `stty` | yes | yes | yes |
 | Console (`ttyGS0`) and JTAG on the native USB port | yes | yes | no: the LCD uses the pins |
 | LCD console, USB keyboard, tmux desktop, touch (GT1151) | no | no | yes |
@@ -136,17 +142,16 @@ LED.
 
 Notes:
 
-- The Korvo-1 and the Function-CoreBoard-1 do not boot without their root
-  disk. The kernel waits for it.
+- The disk boards do not boot without their root disk. The kernel waits for
+  it.
 - `IMAGE_VERSION` in `/etc/os-release` is the version of the root. The
   loader prints the version of the flash image as `App version` at the
-  start of the boot log. On the Korvo-1 and the Function-CoreBoard-1 the
-  two are updated separately: write the flash image and the disk from the
-  same release. On the Korvo-1, the kernel also loads its modules from the
-  card.
-- On the module alone, `flash_erase /dev/mtd1 0 0` and a reboot put the
-  root back to the image. `make flash` does not write the `data` partition,
-  so the overlay stays after an update.
+  start of the boot log. On the disk boards the two are updated separately:
+  write the flash image and the disk from the same release. On the boards
+  with an LCD, the kernel also loads its modules from the card.
+- With the root in the flash, `flash_erase /dev/mtd1 0 0` and a reboot put
+  the root back to the image. `flash.bin` and `make flash` do not write the
+  `data` partition, so the overlay stays after an update.
 - `poweroff` puts the chip into deep sleep. Only the reset button starts it
   again.
 - A fatal error of the radio firmware restarts the whole chip, Linux too,
@@ -161,25 +166,28 @@ Notes:
   station is not affected.
 - `hcitool lescan` fails. Use `bluetoothctl` and `scan le`.
 - There is no audio or camera driver.
-- The kernel has no kallsyms, debugfs, ftrace, perf events,
-  `/proc/config.gz`, core dumps or `/dev/mem`: they cost RAM. A kernel oops
-  shows addresses, not function names. On the Korvo-1, modules load but do
-  not unload (no `rmmod`), and the kernel exports only the symbols that
-  its own modules use (`TRIM_UNUSED_KSYMS`): an out-of-tree module that
-  needs other symbols does not load.
+- The kernel has no kallsyms, debugfs, ftrace, perf events, `/proc/config.gz`,
+  core dumps or `/dev/mem`: they cost RAM. A kernel oops shows addresses, not
+  function names. On the boards with an LCD, modules load but do not unload
+  (no `rmmod`), and the kernel exports only the symbols that its own modules
+  use (`TRIM_UNUSED_KSYMS`): an out-of-tree module that needs other symbols
+  does not load.
 - Use a supply that gives enough current. On the USB port of a computer,
   the Korvo-1 had a brown-out reset and a reset from a power glitch under
   load.
 
 ## Userspace
 
-| Build | Packages |
+The boards share four root file systems (the column "Root" of the first
+table).
+
+| Root file system | Packages |
 | --- | --- |
-| All boards | BusyBox, Dropbear, OpenSSL with the CA bundle, `wpa_supplicant` (WPA3, EAP, access point) with `wpa_cli` and `wpa_passphrase`, `iw`, `curl`, `iperf3`, the libgpiod 2 tools, BlueZ (`bluetoothd`, `bluetoothctl`), Lua, `nft` with a firewall, an SFTP server, `pinctrl`, `ble-ha`, `wg` |
-| `esp32s31` also | The MTD tools (`mtdinfo`, `flash_erase`) |
-| `coreboard1` and `korvo1` also | `mosquitto_pub`, `mosquitto_sub`, `hostapd`, the classic BlueZ tools (`hciconfig`, `hcitool`), OpenThread (`ot-daemon`, `ot-ctl`), `thread-relay`, bash, coreutils, vim, nano, file, htop, fastfetch, strace, `gdbserver`, tcpdump, links, MicroPython, tmux, nnn, ncdu, sqlite3, e2fsprogs, dosfstools |
-| `coreboard1` also | `ethtool` |
-| `korvo1` also | `gpm`, `irssi`, `evtest` |
+| All | BusyBox, Dropbear, OpenSSL with the CA bundle, `wpa_supplicant` (WPA3, EAP, access point) with `wpa_cli` and `wpa_passphrase`, `iw`, `curl`, `iperf3`, the libgpiod 2 tools, BlueZ (`bluetoothd`, `bluetoothctl`), Lua, `nft` with a firewall, an SFTP server, `pinctrl`, `ble-ha`, `wg` |
+| `flash` also | The MTD tools (`mtdinfo`, `flash_erase`) |
+| `disk-sd`, `disk-panel` and `disk-usb` also | `mosquitto_pub`, `mosquitto_sub`, `hostapd`, the classic BlueZ tools (`hciconfig`, `hcitool`), OpenThread (`ot-daemon`, `ot-ctl`), `thread-relay`, bash, coreutils, vim, nano, less, file, tree, bc, htop, fastfetch, strace, `gdbserver`, tcpdump, links, MicroPython, tmux, nnn, ncdu, sqlite3, e2fsprogs, dosfstools |
+| `disk-usb` also | `ethtool` |
+| `disk-panel` also | `gpm`, `irssi`, `evtest` |
 
 `/etc/motd` lists the first commands. `/usr/share/examples` has example
 scripts.
@@ -211,7 +219,7 @@ scripts.
     board a network with Improv Wi-Fi over Bluetooth LE. The board
     keeps it only when it gets an address in 30 seconds. `IMPROV=no`
     turns this off.
-- **Thread** (Function-CoreBoard-1, Korvo-1). `thread-start [eth0]`
+- **Thread** (disk boards). `thread-start [eth0]`
   starts a border router on `wlan0` or `eth0`; `thread-start stop` ends
   it. `ot-ctl dataset init new`, `ot-ctl dataset commit active`,
   `ot-ctl ifconfig up` and `ot-ctl thread start` form a network.
@@ -241,14 +249,13 @@ scripts.
   2026.12.3 at the REST API of `otbr-agent`. The OpenThread Border Router
   app of Home Assistant OS (a dummy device, and `network_device` set to
   `BOARD_ADDRESS:6638`) is not tested.
-- **MQTT** (Function-CoreBoard-1, Korvo-1). `mosquitto_pub` and
-  `mosquitto_sub` send and receive messages, also with TLS (port 8883;
-  TLS needs the right time). `/etc/default/mqtt` (mode 600) has the
-  broker, the user, the password, the client ID and the CA file.
-  `/usr/share/examples/mqtt-report.sh` sends sensors to Home Assistant,
-  and `/usr/share/examples/mqtt-led.sh` sets the LED from `R G B`
-  messages on `esp32s31/MQTT_ID/led`. Both are tested with Home Assistant
-  2026.12.3 and Mosquitto 2.
+- **MQTT** (disk boards). `mosquitto_pub` and `mosquitto_sub` send and receive
+  messages, also with TLS (port 8883; TLS needs the right time).
+  `/etc/default/mqtt` (mode 600) has the broker, the user, the password, the
+  client ID and the CA file. `/usr/share/examples/mqtt-report.sh` sends
+  sensors to Home Assistant, and `/usr/share/examples/mqtt-led.sh` sets the
+  LED from `R G B` messages on `esp32s31/MQTT_ID/led`. Both are tested with
+  Home Assistant 2026.12.3 and Mosquitto 2.
 - **GPIO.** `gpiodetect`, `gpioinfo`, `gpioget --numeric -c gpiochip0 PIN`,
   `gpioset -t0 -c gpiochip0 PIN=1`, `/usr/share/examples/gpio.sh PIN [0|1]`.
   The kernel refuses the reserved pins. `pinctrl get 47`, `pinctrl -p get`
@@ -260,30 +267,31 @@ scripts.
   edge. `/usr/share/examples/button.sh PIN COMMAND` runs a command at each
   press of a button to GND. `gpiomon -p 20ms` ignores bounces.
 - **I2C.** `i2cdetect -l` lists the buses, `i2cdetect -y 0` scans bus 0,
-  `i2cget -y 0 0x48 0x00` reads a register. Scan only a bus that you
-  know, and do not write to the devices of the board. On the
-  Function-CoreBoard-1, bus 0 is ESP_I2C. For header J2, set
-  `status = "okay"` for `&i2c1` in `esp32s31_coreboard1.dts` (SDA on pin
-  13, SCL on pin 14) and add 4.7 kOhm pull-ups to 3V3. The module alone
-  has an example bus on GPIO47 and GPIO48 in `esp32s31.dts`. A change of
-  the device tree needs `make firmware`, but no new kernel.
+  `i2cget -y 0 0x48 0x00` reads a register. Scan only a bus that you know, and
+  do not write to the devices of the board. On the Function-CoreBoard-1, bus 0
+  is ESP_I2C. For header J2, set `status = "okay"` for `&i2c1` in
+  `esp32s31_coreboard1.dts` (SDA on pin 13, SCL on pin 14) and add 4.7 kOhm
+  pull-ups to 3V3. The module alone has such an example bus on GPIO47 and
+  GPIO48 (`esp32s31.dts`), and the Zero on GPIO0 and GPIO1
+  (`esp32s31_waveshare_zero.dts`). A change of the device tree needs `make
+  firmware`, but no new kernel.
 - **LED** (a board with a WS2812).
   `/usr/share/examples/led.sh R G B` (0 to 255) sets the WS2812: it
   writes `multi_intensity` and `brightness` of
-  `/sys/class/leds/rgb:status`. On the Korvo-1,
+  `/sys/class/leds/rgb:status`. On the Korvo-1, also
   `micropython /usr/share/examples/led.py R G B` does the same.
   `LED_TRIGGER` (`heartbeat`, `timer`, `default-on`, `netdev` with
   `LED_NETDEV`, `panic`) and `LED_COLOR` in `/etc/default/led` make it
   show a state.
-- **USB cable to a PC** (the module alone, FeatherS31, WeAct). Connect the
+- **Ethernet to a PC** (the module alone, FeatherS31, WeAct). Connect the
   high-speed USB port, not the port of the console, to a PC with Linux or
   macOS. The PC gets the address 10.55.0.1, and the board is `10.55.0.2`:
   `ssh root@10.55.0.2`. The FeatherS31 has one connector for both: it is the
-  high-speed port after power-up, until you push the USB button. The MAC
-  address is a new one at each boot. Windows has no driver for this device
-  (CDC ECM).
-- **Network.** On the Korvo-1, a USB Ethernet adapter (CDC ECM or NCM,
-  ASIX AX88179, Realtek RTL8152 or RTL8153) becomes `eth0` with DHCP.
+  high-speed port after power-up (the pink LED is on), until you push the
+  USB button. The MAC address is a new one at each boot. Windows has no
+  driver for this device (CDC ECM).
+- **Ethernet adapter** (the boards with an LCD). A USB adapter (CDC ECM or
+  NCM, ASIX AX88179, Realtek RTL8152 or RTL8153) becomes `eth0` with DHCP.
   `/usr/share/examples/report.sh URL` sends the uptime and the free
   memory with HTTPS.
 - **WireGuard.** `/usr/share/examples/wg-setup.sh [PORT]` makes a key
@@ -296,10 +304,10 @@ scripts.
 - **Firewall.** `/etc/nftables.conf` loads at boot. The board accepts
   ping, mDNS, SSH, DHCP replies, and on the disk boards the Thread mesh
   and the border agent (UDP 49191 and 49192). These ports are open only
-  while their feature runs: DHCP (UDP 67) on the access point, the
-  `ListenPort` of `wg0`, TCP 6053 for `BT_PROXY_ALLOW` and TCP 6638 for
-  `RELAY_ALLOW`. The firewall drops
-  and logs all other new connections.
+  while their feature runs: DHCP (UDP 67) on the access point and on the
+  USB port to a PC, the `ListenPort` of `wg0`, TCP 6053 for `BT_PROXY_ALLOW`
+  and TCP 6638 for `RELAY_ALLOW`. The firewall drops and logs all other new
+  connections.
   `nft insert rule inet filter input tcp dport 8080 accept` opens a port
   until the next boot; a line in the file keeps it.
 - **Web page.** Open port 8080, then
@@ -311,8 +319,8 @@ scripts.
   `/root/autostart.sh`. The output is in `/tmp/autostart.log`.
   `/usr/share/examples/autostart.sh` is a template.
   `scp file root@<address>:/mnt/sd/` puts a file on p1.
-- **Korvo-1.** `/usr/share/examples/touch.sh` prints the touches. In tmux
-  on the LCD: `Ctrl-b c` opens a window, `Ctrl-b n` goes to the next,
+- **LCD.** `/usr/share/examples/touch.sh` prints the touches. In tmux on the
+  LCD: `Ctrl-b c` opens a window, `Ctrl-b n` goes to the next,
   `Ctrl-b %` and `Ctrl-b "` split, `Ctrl-b d` logs out. Kernel messages go
   to `tty2` (`Alt-F2`, back with `Alt-F1`).
 - **Recovery.** The board reboots 10 s after a kernel panic, and 60 s
@@ -320,14 +328,13 @@ scripts.
   SysRq works with `/proc/sysrq-trigger`: `s` syncs, `u` remounts
   read-only, `b` reboots.
   After a panic or a watchdog reboot, the crash log is in `crash/` on p1
-  of the disk (`/root/crash` on the module alone). The reset button and a
+  of the disk (`/root/crash` with the root in the flash). The reset button and a
   power cycle clear it.
-- **Time.** The board has no RTC. `ntpd` uses the NTP servers from DHCP
-  and `NTP_SERVERS` in `/etc/default/ntp` (`pool.ntp.org`); `NTP=no`
+- **Time.** Only the Touch-LCD-4.3C has an RTC. `ntpd` uses the NTP servers
+  from DHCP and `NTP_SERVERS` in `/etc/default/ntp` (`pool.ntp.org`); `NTP=no`
   turns it off. The clock is UTC. Set a local zone with a POSIX string in
-  `/etc/default/tz`, for example `TZ="CET-1CEST,M3.5.0,M10.5.0/3"`, or on
-  the disk boards with
-  `ln -sf /usr/share/zoneinfo/Europe/Zurich /etc/localtime`.
+  `/etc/default/tz`, for example `TZ="CET-1CEST,M3.5.0,M10.5.0/3"`, or on the
+  disk boards with `ln -sf /usr/share/zoneinfo/Europe/Zurich /etc/localtime`.
 
 ## Build from source
 
@@ -358,8 +365,8 @@ make monitor BOARD=korvo1 SERIAL_PORT=/dev/cu.usbserial-XXXX
 
 - `BOARD` selects the build for each target: `make boards` lists them. The
   default is `esp32s31-n16r16`. The output goes to `build/<build>/`.
-- The boards share four root file systems: `flash`, `sd`, `panel` and `usb`,
-  in `build/rootfs/`. `make rootfs` builds the one of `BOARD`, and
+- The four root file systems, `flash`, `sd`, `panel` and `usb`, are in
+  `build/rootfs/`. `make rootfs` builds the one of `BOARD`, and
   `make firmware` the loader, OpenSBI and the device tree of `BOARD`.
 - `make build` builds the loader and OpenSBI on the host, and the kernel,
   the rootfs and the disk images with Buildroot (on macOS in the container).

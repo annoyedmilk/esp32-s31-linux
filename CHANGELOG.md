@@ -13,7 +13,8 @@ Each version, newest first. The update notes come first in each version.
   disk: copy your files first.
 - Update, module alone: the overlay keeps your changed files. If you changed
   `/etc/inittab`, merge the new file from `/rom/etc/`: it has the login on
-  the native USB port.
+  the native USB port. The kernel partition is 128 KB larger and starts
+  earlier; the root and your files stay where they are.
 - Update, a board with 32 MB of flash: copy your files, then run
   `esptool erase-flash` before you write `flash.bin`. This erases the overlay,
   so that it can use the larger partition.
@@ -33,6 +34,7 @@ Each version, newest first. The update notes come first in each version.
   tested it on the WeAct board.
 - The device tree is no longer in the kernel: `flash.bin` has the one of the
   board. A change of it needs `make firmware`, but no new kernel.
+- The kernel log names the UART after the ESP32-S31, not the ESP32-S3.
 
 ## v1.0.0
 

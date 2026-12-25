@@ -1,15 +1,33 @@
 # ESP32-S31 internals for Linux developers
 
-This document tells how Linux runs on the ESP32-S31, and why the port has
-its current form. It is for developers who know the RISC-V Linux kernel and
-want to understand this SoC. All facts are from chip revision v0.0 on the
-ESP32-S31-Korvo-1 board. JTAG measurements gave most of them, because
-Espressif does not publish a technical reference manual for this chip yet.
-The section "The builds" tells how one source tree gives an image for each
-board. The numbers below are for 16 MB of flash and 16 MB of PSRAM.
+This document tells how Linux runs on the ESP32-S31, and why the port has its
+current form. It is for developers who know the RISC-V Linux kernel and want
+to understand this SoC. All facts are from chip revision v0.0 on the
+ESP32-S31-Korvo-1 board. JTAG measurements gave most of them, because the
+technical reference manual has no chapters yet for the parts that a kernel
+needs first (see "Official documents"). The section "The builds" tells how one
+source tree gives an image for each board. The numbers below are for 16 MB of
+flash and 16 MB of PSRAM, if the text does not say otherwise.
 
-The ESP-IDF register headers (`components/soc/esp32s31/register/soc/`) are
-the best public reference for addresses and fields.
+## Official documents
+
+| Document | What it has for this port |
+| --- | --- |
+| [Technical reference manual](https://documentation.espressif.com/esp32-s31_technical_reference_manual_en.pdf), pre-release v0.2 | The memory map, UART, I2C, RMT, USB Serial/JTAG, LCD_CAM, GDMA, timers and watchdogs. Not yet there: the CPU, the interrupt matrix, reset and clock, the GPIO matrix, permission control, USB OTG, Ethernet and SD/MMC |
+| [Chip datasheet](https://documentation.espressif.com/esp32-s31_datasheet_en.pdf), [errata](https://documentation.espressif.com/esp-chip-errata/en/latest/esp32s31/index.html) | The caches, the pins; two errata for v0.0, which do not concern this port |
+| Module datasheets: [WROOM-1](https://documentation.espressif.com/esp32-s31-wroom-1_wroom-1u_datasheet_en.pdf), [WROOM-3](https://documentation.espressif.com/esp32-s31-wroom-3_wroom-3u_datasheet_en.pdf) | The memory sizes and the pads |
+| [Hardware design guidelines](https://documentation.espressif.com/esp-hardware-design-guidelines/en/latest/esp32s31/index.html) | The strapping pins, the flash, the supplies |
+| ESP-IDF, `components/soc/esp32s31/register/soc/` | The registers and fields of all blocks, also of those that the manual does not have yet |
+
+The schematics and pins of the boards:
+
+| Board | Source |
+| --- | --- |
+| Korvo-1, Function-CoreBoard-1 | User guides of Espressif: [Korvo-1](https://documentation.espressif.com/esp-dev-kits/en/latest/esp32s31/esp32-s31-korvo-1/index.html), [Function-CoreBoard-1](https://documentation.espressif.com/esp-dev-kits/en/latest/esp32s31/esp32-s31-function-coreboard-1/index.html) |
+| Waveshare ESP32-S31-Zero | [waveshareteam/ESP32-S31-Zero](https://github.com/waveshareteam/ESP32-S31-Zero) |
+| Waveshare ESP32-S31-Touch-LCD-4.3C | [waveshareteam/ESP32-S31-Touch-LCD-4.3C](https://github.com/waveshareteam/ESP32-S31-Touch-LCD-4.3C) |
+| Unexpected Maker FeatherS31[D] | [UnexpectedMaker/um-series-d](https://github.com/UnexpectedMaker/um-series-d) (schematic revision P3) |
+| WeAct Studio ESP32-S31-A | [WeActStudio/WeActStudio.ESP32S31-A](https://github.com/WeActStudio/WeActStudio.ESP32S31-A) |
 
 ## The SoC from the view of Linux
 
@@ -58,7 +76,7 @@ ROM -> ESP-IDF 2nd stage -> loader (hart 0) -> OpenSBI (hart 1, M) -> Linux (har
 | `0x2F040000` | 56 KiB | Coherent DMA pool for Linux (`shared-dma-pool`) |
 | `0x2F04E000` | 8 KiB | Trap code of Linux (`CONFIG_RISCV_TRAP_SRAM`), see "The instruction cache" |
 | `0x2F050000` | 52 KiB | Shared block: requests, flash mailbox, ESP-Hosted rings |
-| `0x2F079000` | 4 KiB | LCD DMA descriptor ring (Korvo-1) |
+| `0x2F079000` | 4 KiB | LCD DMA descriptor ring (boards with a panel) |
 | `0x50000000` | 14 MiB 480 KiB | Linux RAM, from the kernel image |
 | `0x50E70000` | 32 KiB | The device tree at boot, in the Linux RAM above |
 | `0x50E78000` | 32 KiB | Crash log (pstore, reserved, no-map); Linux writes it at `0xC0E78000` |
@@ -67,7 +85,8 @@ ROM -> ESP-IDF 2nd stage -> loader (hart 0) -> OpenSBI (hart 1, M) -> Linux (har
 | `0x50EFF000` | 4 KiB | Guard page below OpenSBI (reserved, no-map, see Protection) |
 | `0x50F00000` | 192 KiB | OpenSBI (reserved, no-map): 128 KiB code, 64 KiB data, heap and stack |
 | `0x50F30000` | 64 KiB | Linux RAM |
-| `0x50F40000` | 768 KiB | LCD frame buffer (Korvo-1: reserved, no-map, uncached; other boards: Linux RAM) |
+| `0x50F40000` | 768 KiB | LCD frame buffer (boards with a panel: reserved, no-map, uncached; other boards: Linux RAM) |
+| `0x51000000` | 16 MiB | Linux RAM, only with 32 MB of PSRAM |
 
 The loader (`main.c`, `display.c`) and OpenSBI (`platform.c`) keep their
 own copies of these numbers. The device trees must agree with them.
@@ -85,14 +104,14 @@ debugfs, so there is no `memblock/reserved`):
 | Heap of the firmware on hart 0 | 256 | no-map; the loader reports 254 KiB of it free at idle |
 | Guard page below OpenSBI | 4 | no-map, the APM trap (see Protection) |
 | OpenSBI | 192 | no-map: 128 KiB code (120.6 KiB used), 64 KiB data (52 KiB used, of it a heap of 36 KiB with 10 KiB used) |
-| Frame buffer (Korvo-1 only) | 768 | no-map, uncached; 800 × 480 × 2 = 750 KiB used |
+| Frame buffer | 768 | no-map, uncached; 800 × 480 × 2 = 750 KiB used |
 | MemTotal | 10716 | Linux |
 
 Since v0.11.0, the crash log takes 32 KiB more (below).
 
-The other boards have the frame buffer area as RAM, and their kernel
-image has a different size: the README gives their MemTotal. No board has
-CMA. The coherent DMA pool, the trap code and the ESP-Hosted rings are in
+The boards without a panel have the frame buffer area as RAM, and their
+kernel image has a different size: the README gives their MemTotal. No board
+has CMA. The coherent DMA pool, the trap code and the ESP-Hosted rings are in
 the internal SRAM, not in the PSRAM.
 
 Of the MemTotal, after `echo 3 > /proc/sys/vm/drop_caches` at idle: 2364
@@ -127,8 +146,8 @@ device tree reserves `0x50E78000` (32 KiB, no-map) and gives ramoops
 16 KiB: with 8 KiB, the header and the 8 KiB log did not fit, and the
 last line was cut. Each software reboot keeps the console record, so
 `S11pstore` copies the records to `crash/` on p1 of the disk, or
-`/root/crash/` on the module alone, only when there is a panic record or
-the console record ends with the reboot of the soft watchdog; then it
+`/root/crash/` with the root in the flash, only when there is a panic
+record or the console record ends with the reboot of the soft watchdog; then it
 removes them. After the boot, the consoles take only warnings
 (`S99banner.sh`), so after a hang of user space the console record has
 the warnings and `softdog: Initiating system reboot`, not the full log.
@@ -625,7 +644,7 @@ each frame to `netif_rx()`. There is no frame injection.
 - The coexistence table of ESP-IDF marks the sniffer with Bluetooth LE as
   unstable and with a Thread router as not supported.
 
-## USB device mode
+## USB
 
 The S31 has two USB controllers, each with its own PHY. The USB
 Serial/JTAG controller has a full-speed PHY on GPIO33/34. The DWC2 OTG
@@ -633,22 +652,37 @@ controller has a high-speed UTMI PHY on dedicated pads and no full-speed
 PHY (`soc_caps.h`: no FSLS PHY, one UTMI PHY; `usb_dwc_periph.c`). No PHY
 is shared. The DWC2 supports host and device mode (`GHWCFG2.OTGMODE` = 2,
 dedicated TX FIFOs, 7 IN endpoints), and ESP-IDF lists its TinyUSB device
-examples, NCM included, for the S31. The firmware on hart 0 uses no USB
-block, only the USB Serial/JTAG as its second console.
+examples, NCM included, for the S31.
 
-The Linux host driver uses the DWC2 on the UTMI PHY. The PHY driver sets
-the host pull-downs and has no VBUS override. On the
-Function-CoreBoard-1 and the Korvo-1, the only DWC2 connector is a Type-A
-host port with a TPS2051C switch that drives VBUS: the root stick of the
-Function-CoreBoard-1 and the USB devices of the Korvo-1 use it. A gadget
-on it would lose the root disk or the USB devices, and the port cannot
-take VBUS from a host. These boards stay a host.
+### The console on the USB Serial/JTAG
 
-The port of the WeAct board cannot supply 5 V, and the module alone and the
-FeatherS31 have no VBUS switch that we know. There the DWC2 is a device
-(`usb-gadget.dtsi`): an Ethernet device for a PC with `g_ether` (CDC ECM), as
-`usb0`. The kernel has only one role, so it has no USB host stack
-(`linux-gadget.fragment`).
+The boards with `usb` in `CONSOLE` (`boards/*.conf`) have a console there: the
+firmware on hart 0 as its second console, OpenSBI with a copy of its output,
+and Linux as `ttyGS0` with a login
+(`linux/drivers/tty/serial/esp32s31_usb_serial.c`). The first word of
+`CONSOLE` is `/dev/console`. The controller does not tell whether a terminal
+is open, so the driver drops its output while nobody reads it, and a board on
+a charger does not stop. The boards with a panel have no such console: the
+LCD uses GPIO33/34.
+
+### The high-speed port as a host
+
+On the Function-CoreBoard-1 and the Korvo-1, the only DWC2 connector is a
+Type-A port with a TPS2051C switch that drives VBUS: for the root stick, or
+the USB devices. The host port of the Touch-LCD-4.3C has its 5 V directly from
+the supply. The PHY driver sets the pull-downs of a host and has no VBUS
+override.
+
+### The high-speed port as a device
+
+The ports of the WeAct board and the FeatherS31 only take 5 V, and the module
+alone has only the pads. There the DWC2 is a device (`usb-gadget.dtsi`): an
+Ethernet device for a PC with `g_ether` (CDC ECM), as `usb0`. `S41usb-gadget`
+gives it an address and starts a DHCP server for the PC. The kernel has only
+one role, so it has no USB host stack (`linux-gadget.fragment`). On the
+FeatherS31, a switch connects the USB-C port to one of the two controllers:
+the button (GPIO40 to GND) toggles it, and the pink LED is on for the
+high-speed port. The Zero has this port only on two test pads.
 
 - **The role.** In peripheral mode, dwc2 gates the clock after its probe. When
   the gadget starts and the clock is on again, the core has lost its forced
@@ -661,21 +695,23 @@ FeatherS31 have no VBUS switch that we know. There the DWC2 is a device
 
 ## The flash root without a card
 
-The ESP32-S31-WROOM-3-N16R16V alone has no card. Linux has no driver for the
-SPI flash, and it must not have one: hart 0 runs its code from the same
-flash, through the cache. So hart 0 maps the flash for Linux and writes it
-for Linux, through a mailbox in the shared block (`ESP_SHM_FLASH`), and
+The boards of the `flash` root file system have no disk. Linux has no driver
+for the SPI flash, and it must not have one: hart 0 runs its code from the
+same flash, through the cache. So hart 0 maps the flash for Linux and writes
+it for Linux, through a mailbox in the shared block (`ESP_SHM_FLASH`), and
 Linux sees a standard MTD device.
 
 - **The window.** The firmware gives Linux the `rootfs` and `data`
   partitions of its partition table, which must be adjacent, and nothing
-  else. `esp32s31.dts` describes the same layout as `fixed-partitions`
+  else. `flashroot.dtsi` describes the same layout as `fixed-partitions`
   under the `flash` node.
 - **Reads.** At start, the firmware maps the window in the flash cache
   (`spi_flash_mmap`) and writes the address to the mailbox. Linux maps it
   write-back and reads it with `memcpy`, without hart 0: 15.5 MB/s. A read
   through the mailbox gave 3.9 MB/s, because it needed two cross-core
-  interrupts and a stall for each 2 KiB.
+  interrupts and a stall for each 2 KiB. The cache maps only the first 16 MB
+  of the flash, so with 32 MB, Linux reads the rest of `data` through the
+  mailbox.
 - **Programs and erases.** Program (at most 2 KiB, in one 4 KiB sector)
   and erase (one 64 KiB block). Linux writes the address, the length, the
   data and then the command, and rings. The firmware (`shm_flash.c`) writes
@@ -697,7 +733,8 @@ Linux sees a standard MTD device.
   cache, so Linux reads the new data. The driver holds its lock in reads
   too, so that a read does not see half of a program.
 - **The root.** A squashfs on `mtdblock0` (`rootfs`, 8 MiB), and UBIFS
-  on `mtd1` (`data`, 1.9375 MiB) as an overlayfs over it
+  on `mtd1` (`data`, 1.9 MiB, or 17.9 MiB with 32 MB of flash) as an
+  overlayfs over it
   (`/sbin/overlay-init`, as in OpenWrt). UBI attaches an
   erased partition and formats it. The upper layer is UBIFS and not jffs2,
   because jffs2 has no `RENAME_WHITEOUT`: overlayfs then cannot make a
@@ -735,19 +772,20 @@ fragment of the root (`flashroot.fragment` or `diskroot.fragment`) and the
 fragment of the root file system. A setting is in one fragment only: the
 merge fails when it is in two. git ignores the defconfigs.
 
-This table shows the three boards that ran on hardware:
+The packages of each root file system are in the README, "Userspace". The
+kernels differ as follows. `linux.config` is the config of `panel`; the other
+three add `linux-headless.fragment` and then their own fragment.
 
-| | Module alone | Function-CoreBoard-1 | Korvo-1 |
-| --- | --- | --- | --- |
-| Base | Kernel, toolchain, BusyBox, Dropbear, OpenSSL, `wpa_supplicant` (WPA3, PEAP/TTLS/TLS, AP mode), curl, iperf3, libgpiod, `pinctrl`, `ble-ha`, BlueZ (`bluetoothd`, `bluetoothctl`), Lua, `nft` with a firewall, an SFTP server, `mdnsd`, `wg` (WireGuard), udhcpd, pstore for crash logs | The same | The same |
-| Root | squashfs root in the flash, UBIFS overlay, the MTD tools | ext4 root on the USB stick | ext4 root on the card |
-| Board parts | | Ethernet, USB, the LED, I2C on ESP_I2C | LCD, touch, I2C, the card, USB with Ethernet adapters, the LED |
-| Tools | The base only | `hostapd`, the MQTT clients, the classic BlueZ tools, OpenThread (`ot-daemon`, `ot-ctl`), `thread-relay`, bash, vim, `gdbserver`, strace, tcpdump, links, MicroPython, htop, filesystem tools, tmux, nano, nnn, ncdu, tree, bc, sqlite3, ethtool | `hostapd`, the MQTT clients, the classic BlueZ tools, OpenThread (`ot-daemon`, `ot-ctl`), `thread-relay`, bash, vim, `gdbserver`, strace, tcpdump, links, MicroPython, htop, filesystem tools, tmux, nano, nnn, ncdu, tree, bc, sqlite3, `evtest`, `gpm`, a tmux desktop on the LCD, irssi |
-| Swap | zram only | zram, then p3 of the stick | zram, then p3 of the card |
+| Root file system | Boards | Kernel |
+| --- | --- | --- |
+| `flash` | The modules alone, Zero, FeatherS31 | The flash window as MTD, squashfs and UBIFS, USB as a device; no card |
+| `sd` | WeAct | The card, USB as a device |
+| `panel` | Korvo-1, Touch-LCD-4.3C | The LCD, touch, the card, USB as a host with keyboards and Ethernet adapters, the RTC; the only kernel with modules |
+| `usb` | Function-CoreBoard-1 | The USB stick, Gigabit Ethernet; no card |
 
-The Korvo-1 and the Function-CoreBoard-1 have a disk with much space, and
-the module alone has only its flash. The base keeps the network, security
-and Bluetooth stack the same on all boards.
+The disk boards have much space, and the flash has 8 MiB for the root. The
+base (`common.fragment`) keeps the network, security and Bluetooth stack the
+same on all boards.
 
 ## Silicon traps
 
@@ -761,7 +799,7 @@ and Bluetooth stack the same on all boards.
 | `fence.i` | Does not invalidate the I-cache. Use the sync engine. |
 | Sync engine range | It does not round the size up to a line. Align address and size. |
 | `HP_APM` region start | The last word below a region belongs to the region. Keep the page below it out of use. |
-| `cliccfg` layout | Not the layout in the ESP-IDF header. See "Interrupts". |
+| `cliccfg` layout | Not the layout in the ESP-IDF header. See "Interrupts: the CLIC". |
 | PMP entries overlap | Fault, even for a short time during an update. |
 | PMA entries overlap | No fault. The entry with the lowest index is used. |
 | FPU `EXT_ILL` | Cannot identify FLW/FSW. |
@@ -814,7 +852,8 @@ boots or runs of each build on the Korvo-1.
 | Pins and GPIO | `linux/drivers/pinctrl/pinctrl-esp32s31.c` (also `/dev/esp32s31-gpiomem` and the GPIO interrupts) |
 | The pinctrl tool | `tools/pinctrl/esp32s31.c` (the registers of a pin), `tools/pinctrl/pinctrl.c` (the command line) |
 | Clocks and resets | `linux/drivers/clk/clk-esp32s31.c` |
-| The console | `linux/drivers/tty/serial/esp32_uart.c` |
+| The consoles | `linux/drivers/tty/serial/esp32_uart.c` (the UART), `linux/drivers/tty/serial/esp32s31_usb_serial.c` (the native USB) |
+| Ethernet to a PC | `linux/arch/riscv/boot/dts/espressif/usb-gadget.dtsi`, `br2-external/board/esp32s31/linux-gadget.fragment`, `br2-external/board/esp32s31/rootfs-overlay-gadget/etc/init.d/S41usb-gadget` |
 | Kernel memory | `br2-external/board/esp32s31/linux.config`, `linux/patches/0021`, `0022` |
 | The firewall | `br2-external/board/esp32s31/rootfs-overlay/etc/nftables.conf` |
 | The time | `br2-external/board/esp32s31/rootfs-overlay/usr/share/udhcpc/default.script.d/ntp`, `etc/init.d/S01clock.sh` |
