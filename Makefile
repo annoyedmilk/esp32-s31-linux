@@ -92,6 +92,9 @@ OPENOCD_CFG ?= openocd/esp32s31-linux.cfg
 
 .DEFAULT_GOAL := help
 
+# build needs the kernel headers of rootfs for dtb: keep the order with -j.
+.NOTPARALLEL:
+
 .PHONY: help version boards check lint patch-check ports build firmware \
 	bootloader opensbi dtb \
 	kernel defconfigs kernel-check kernel-compile kernel-clean \
