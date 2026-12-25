@@ -1,4 +1,4 @@
-# No RTC: the udhcpc hook sets the clock with a one-shot ntpd client.
+# Most boards have no RTC: the udhcpc hook sets the clock with a one-shot ntpd client.
 CONFIG_NTPD=y
 
 # Buildroot gives no pidfile directory, so crond puts crond.reboot into /.

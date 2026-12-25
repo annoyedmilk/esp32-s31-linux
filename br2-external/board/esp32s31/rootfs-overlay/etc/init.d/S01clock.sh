@@ -1,6 +1,6 @@
 #!/bin/sh
 # SPDX-License-Identifier: MIT
-# No RTC: set the last known time, so TLS works before NTP.
+# Most boards have no RTC: set the last known time, so TLS works before NTP.
 # rcS sources an S*.sh script in a subshell, with $1 = start: no new shell
 # starts.  Each other script runs as its own process.
 
@@ -22,8 +22,11 @@ stop|save)
 	# comes before the data is on the disk keeps the old file.
 	[ "$(date -u +%Y)" -ge 2020 ] && date -u +"$FORMAT" >"$STAMP.new" &&
 		mv "$STAMP.new" "$STAMP"
-	# NTP has set the clock: S42wireguard waits for this.
-	[ "$1" = save ] && : >/var/run/clock-set
+	# NTP has set the clock: set the RTC.  S42wireguard waits for clock-set.
+	if [ "$1" = save ]; then
+		[ ! -e /dev/rtc0 ] || hwclock -u -w
+		: >/var/run/clock-set
+	fi
 	;;
 esac
 
