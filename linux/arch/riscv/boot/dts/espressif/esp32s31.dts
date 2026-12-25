@@ -48,6 +48,21 @@
 	status = "disabled";
 };
 
+/* The HS USB port as a USB device (g_ether): the PC supplies VBUS. */
+&usb_phy {
+	esp,device-mode;
+	status = "okay";
+};
+
+&usb0 {
+	dr_mode = "peripheral";
+	/* 896 words of FIFO RAM: 256 + 64 + 480 = 800. */
+	g-rx-fifo-size = <256>;
+	g-np-tx-fifo-size = <64>;
+	g-tx-fifo-size = <128 128 64 32 32 32 32 32>;
+	status = "okay";
+};
+
 /* The "rootfs" and "data" partitions of partitions-flashroot.csv. */
 &wifi {
 	flash {

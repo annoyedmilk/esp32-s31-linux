@@ -48,6 +48,7 @@ struct esp32s31_usb_phy {
 	void __iomem *cnnt;
 	void __iomem *usb_ctrl;
 	void __iomem *otghs_ctrl;
+	bool device_mode;
 	void __iomem *utmi_fc06;
 };
 
@@ -94,7 +95,7 @@ static int esp32s31_usb_phy_init(struct phy *phy)
 	/* Host mode needs 15 kohm pull-downs on the two data lines. */
 	esp32s31_usb_set_bits(priv->usb_ctrl,
 			      ESP32S31_USB_DM_PULLDOWN |
-			      ESP32S31_USB_DP_PULLDOWN, true);
+			      ESP32S31_USB_DP_PULLDOWN, !priv->device_mode);
 
 	return 0;
 }
@@ -150,6 +151,9 @@ static int esp32s31_usb_phy_probe(struct platform_device *pdev)
 								"utmi-fc06");
 	if (IS_ERR(priv->utmi_fc06))
 		return PTR_ERR(priv->utmi_fc06);
+
+	priv->device_mode = of_property_read_bool(dev->of_node,
+						   "esp,device-mode");
 
 	phy = devm_phy_create(dev, NULL, &esp32s31_usb_phy_ops);
 	if (IS_ERR(phy))
