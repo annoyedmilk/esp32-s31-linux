@@ -1,4 +1,4 @@
-From: local <local@localhost>
+From: Jeronimo Garcia <garciaj.uk@gmail.com>
 Subject: [PATCH] usb: dwc2: reapply the forced dr_mode on gadget start
 
 In peripheral mode the clock is gated after probe and enabled again on
