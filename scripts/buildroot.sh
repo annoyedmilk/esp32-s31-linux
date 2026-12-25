@@ -30,8 +30,10 @@ ext=$work/br2-external
 linux_version=$(sed -n 's/^BR2_LINUX_KERNEL_CUSTOM_VERSION_VALUE="\(.*\)"/\1/p' \
 	"$ext/board/esp32s31/defconfig/common.fragment")
 
+# Buildroot has its own ROOTFS: with ours, from the environment or from the
+# command line of make (MAKEFLAGS), it installs into / of the host.
 br() {
-	make -C "$work/external/buildroot" --no-print-directory O="$out" \
+	env -u ROOTFS -u MAKEFLAGS make -C "$work/external/buildroot" --no-print-directory O="$out" \
 		BR2_EXTERNAL="$ext" BR2_DL_DIR="$BR/dl" BR2_JLEVEL="$BR_JOBS" "$@"
 }
 
