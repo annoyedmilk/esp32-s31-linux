@@ -16,20 +16,23 @@ ESP ROM -> ESP-IDF 2nd stage -> loader (hart 0) -> OpenSBI (hart 1) -> Linux (ha
 
 ![ESP32-S31-Korvo-1 上的 fastfetch](docs/fastfetch.svg)
 
-[docs/internals.md](docs/internals.md)（英文）说明移植的工作原理、代码位置，以及芯片和开发板官方文档的链接。
+[docs/internals.md](docs/internals.md)（英文）说明移植的工作原理、代码位置，
+以及芯片和开发板官方文档的链接。
 [CHANGELOG.md](CHANGELOG.md)（英文）列出每个版本的更改。
 
 ## 快速开始
 
-共有 12 种构建，均需要至少 16 MB Flash 和 16 MB PSRAM。N32R16 表示 32 MB Flash 和
-16 MB PSRAM。最后一列为“否”的构建可以编译，但尚未在硬件上运行过：请提交 issue
-告知结果。每种构建都有文件 `*-<build>-flash.zip`。
+共有 12 种构建，均需要至少 16 MB Flash 和 16 MB PSRAM。N32R16 表示 32 MB Flash
+和 16 MB PSRAM。前三种构建用于单独的乐鑫模组，可在任何引出 UART0
+的开发板上使用，下文称为“单独模组”。最后一列为“否”的构建可以编译，
+但尚未在硬件上运行过：请提交 issue 告知结果。每种构建都有文件
+`*-<build>-flash.zip`。
 
 | 开发板 | 构建 | 根文件系统 | 终端 | 已测试 |
 | --- | --- | --- | --- | --- |
-| 单独使用 ESP32-S31-WROOM 模组，16 MB Flash、16 MB PSRAM | `esp32s31-n16r16` （默认） | Flash | UART, 原生 USB | 是 |
-| 同上，32 MB Flash、16 MB PSRAM | `esp32s31-n32r16` | Flash | UART, 原生 USB | 否 |
-| 同上，16 MB Flash、32 MB PSRAM | `esp32s31-n16r32` | Flash | UART, 原生 USB | 否 |
+| ESP32-S31-WROOM-1-N16R16V<br>ESP32-S31-WROOM-1U-N16R16V<br>ESP32-S31-WROOM-3-N16R16V<br>ESP32-S31-WROOM-3U-N16R16V | `esp32s31-n16r16` （默认） | Flash | UART, 原生 USB | 是 |
+| ESP32-S31-WROOM-1-N32R16V<br>ESP32-S31-WROOM-3-N32R16V | `esp32s31-n32r16` | Flash | UART, 原生 USB | 否 |
+| ESP32-S31-WROOM-1-N16R32V<br>ESP32-S31-WROOM-3-N16R32V | `esp32s31-n16r32` | Flash | UART, 原生 USB | 否 |
 | Waveshare ESP32-S31-Zero, N16R16 | `waveshare-zero-n16r16` | Flash | 原生 USB, UART | 否 |
 | Waveshare ESP32-S31-Zero, N32R16 | `waveshare-zero-n32r16` | Flash | 原生 USB, UART | 否 |
 | Waveshare ESP32-S31-Zero, N16R32 | `waveshare-zero-n16r32` | Flash | 原生 USB, UART | 否 |
@@ -55,8 +58,8 @@ ESP ROM -> ESP-IDF 2nd stage -> loader (hart 0) -> OpenSBI (hart 1) -> Linux (ha
 6. 在同一端口打开终端，波特率 115200。按复位键。控制台显示
    `=== ESP32-S31 Linux / Buildroot ===` 后，即以 root 身份登录。
 
-Korvo-1 和 Touch-LCD-4.3C 的 LCD 也显示一个控制台。连接 USB 键盘并在 `tty1` 上登录，会启动
-一个 `tmux` 桌面。
+Korvo-1 和 Touch-LCD-4.3C 的 LCD 也显示一个控制台。连接 USB 键盘并在 `tty1`
+上登录，会启动一个 `tmux` 桌面。
 
 ### Wi-Fi
 
@@ -232,23 +235,23 @@ mkdir -p /root/.ssh && chmod 700 /root/.ssh && echo 'ssh-ed25519 AAAA... you@hos
   传感器数据，`/usr/share/examples/mqtt-led.sh` 根据
   `esp32s31/MQTT_ID/led` 上的 `R G B` 消息设置 LED。这两个脚本已用
   Home Assistant 2026.12.3 和 Mosquitto 2 测试。
-- **GPIO。** `gpiodetect`、`gpioinfo`、
-  `gpioget --numeric -c gpiochip0 PIN`、`gpioset -t0 -c gpiochip0 PIN=1`、
-  `/usr/share/examples/gpio.sh PIN [0|1]`。内核拒绝使用保留引脚。
-  `pinctrl get 47`、`pinctrl -p get`（Function-CoreBoard-1 上为 J2 引脚，Korvo-1
-  和单独模组上为模组的焊盘，其他开发板没有编号）、`pinctrl funcs 8` 和 `pinctrl set 47 op dh` 显示和设置功能、上下拉和电平。`set` 绕过内核驱动
-  直接写寄存器：只用于调试。更多信息见 `pinctrl -h`。
-  `/usr/share/examples/gpio-watch.sh PIN [rising|falling|both]` 打印每个
-  边沿。`/usr/share/examples/button.sh PIN COMMAND` 在每次按下接到 GND 的
-  按键时运行一条命令。`gpiomon -p 20ms` 忽略触点抖动。
+- **GPIO。** `gpiodetect`、`gpioinfo`、`gpioget --numeric -c gpiochip0 PIN`、
+  `gpioset -t0 -c gpiochip0 PIN=1`、`/usr/share/examples/gpio.sh PIN [0|1]`。
+  内核拒绝使用保留引脚。`pinctrl get 47`、`pinctrl -p get`（Function-CoreBoard-1
+  上为 J2 引脚，Korvo-1 和单独模组上为模组的焊盘，其他开发板没有编号）、
+  `pinctrl funcs 8` 和 `pinctrl set 47 op dh` 显示和设置功能、上下拉和电平。
+  `set` 绕过内核驱动直接写寄存器：只用于调试。更多信息见 `pinctrl -h`。
+  `/usr/share/examples/gpio-watch.sh PIN [rising|falling|both]` 打印每个边沿。
+  `/usr/share/examples/button.sh PIN COMMAND` 在每次按下接到 GND
+  的按键时运行一条命令。`gpiomon -p 20ms` 忽略触点抖动。
 - **I2C。** `i2cdetect -l` 列出总线，`i2cdetect -y 0` 扫描总线 0，
-  `i2cget -y 0 0x48 0x00` 读取一个寄存器。只扫描你了解的总线，不要向开发板
-  自带的器件写入。在 Function-CoreBoard-1 上，总线 0 是 ESP_I2C。要接排针
-  J2 上的器件，在 `esp32s31_coreboard1.dts` 中把 `&i2c1` 设为
-  `status = "okay"`（SDA 在第 13 脚，SCL 在第 14 脚），并加 4.7 kΩ 上拉
-  电阻到 3V3。单独模组在 GPIO47 和 GPIO48 上也有这样的示例总线
-  （`esp32s31.dts`），Zero 则在 GPIO0 和 GPIO1 上
-  （`esp32s31_waveshare_zero.dts`）。修改设备树后运行 `make firmware` 即可，不需要新内核。
+  `i2cget -y 0 0x48 0x00` 读取一个寄存器。只扫描你了解的总线，
+  不要向开发板自带的器件写入。在 Function-CoreBoard-1 上，总线 0 是 ESP_I2C。
+  要接排针 J2 上的器件，在 `esp32s31_coreboard1.dts` 中把 `&i2c1` 设为
+  `status = "okay"`（SDA 在第 13 脚，SCL 在第 14 脚），并加 4.7 kΩ 上拉电阻到
+  3V3。单独模组在 GPIO47 和 GPIO48 上也有这样的示例总线（`esp32s31.dts`），Zero
+  则在 GPIO0 和 GPIO1 上（`esp32s31_waveshare_zero.dts`）。修改设备树后运行
+  `make firmware` 即可，不需要新内核。
 - **LED**（带 WS2812 的开发板）。
   `/usr/share/examples/led.sh R G B`（0 到 255）设置 WS2812：它写入
   `/sys/class/leds/rgb:status` 的 `multi_intensity` 和 `brightness`。在
@@ -256,11 +259,11 @@ mkdir -p /root/.ssh && chmod 700 /root/.ssh && echo 'ssh-ed25519 AAAA... you@hos
   `/etc/default/led` 中的 `LED_TRIGGER`（`heartbeat`、`timer`、
   `default-on`、带 `LED_NETDEV` 的 `netdev`、`panic`）和 `LED_COLOR` 使
   LED 显示状态。
-- **到电脑的以太网**（单独模组、FeatherS31、WeAct）。把高速 USB 口（不是控制台
-  所在的口）接到 Linux 或 macOS 电脑。电脑得到地址 10.55.0.1，开发板为
-  `10.55.0.2`：`ssh root@10.55.0.2`。FeatherS31 只有一个接口：上电后为高速 USB
-  口（粉色 LED 亮），按下 USB 按键后变为控制台。每次启动的 MAC 地址都不同。Windows 没有
-  该设备（CDC ECM）的驱动。
+- **到电脑的以太网**（单独模组、FeatherS31、WeAct）。把高速 USB
+  口（不是控制台所在的口）接到 Linux 或 macOS 电脑。电脑得到地址 10.55.0.1，
+  开发板为 `10.55.0.2`：`ssh root@10.55.0.2`。FeatherS31 只有一个接口：
+  上电后为高速 USB 口（粉色 LED 亮），按下 USB 按键后变为控制台。每次启动的 MAC
+  地址都不同。Windows 没有该设备（CDC ECM）的驱动。
 - **以太网适配器**（带 LCD 的开发板）。USB 以太网适配器（CDC ECM 或 NCM、ASIX
   AX88179、Realtek RTL8152 或 RTL8153）成为 `eth0` 并通过 DHCP 获取地址。
   `/usr/share/examples/report.sh URL` 通过 HTTPS 发送运行时间和空闲内存。
@@ -270,10 +273,10 @@ mkdir -p /root/.ssh && chmod 700 /root/.ssh && echo 'ssh-ed25519 AAAA... you@hos
   `Address`、`DNS` 或 `MTU`）。在 `/etc/default/wireguard` 中设置
   `WG=yes`、`WG_ADDRESS`、`WG_ROUTES` 和 `WG_MTU`，然后运行
   `/etc/init.d/S42wireguard restart`。`wg show` 显示握手。CPU 限制吞吐量。
-- **防火墙。** `/etc/nftables.conf` 在启动时加载。开发板接受 ping、mDNS、
-  SSH、DHCP 回复，以及磁盘开发板上的 Thread Mesh 流量和边界代理（UDP 49191
-  和 49192）。以下端口只在对应功能运行时打开：接入点和到电脑的 USB 口上的 DHCP（UDP 67）、
-  `wg0` 的 `ListenPort`、面向 `BT_PROXY_ALLOW` 的 TCP 6053，以及面向
+- **防火墙。** `/etc/nftables.conf` 在启动时加载。开发板接受 ping、mDNS、SSH、
+  DHCP 回复，以及磁盘开发板上的 Thread Mesh 流量和边界代理（UDP 49191 和
+  49192）。以下端口只在对应功能运行时打开：接入点和到电脑的 USB 口上的 DHCP（UDP
+  67）、`wg0` 的 `ListenPort`、面向 `BT_PROXY_ALLOW` 的 TCP 6053，以及面向
   `RELAY_ALLOW` 的 TCP 6638。防火墙丢弃并记录所有其他新连接。
   `nft insert rule inet filter input tcp dport 8080 accept` 打开一个端口，
   直到下次重启；在该文件中加一行可永久保留。
@@ -328,8 +331,9 @@ make monitor BOARD=korvo1 SERIAL_PORT=/dev/cu.usbserial-XXXX
 
 - `BOARD` 选择构建：`make boards` 列出全部，默认为 `esp32s31-n16r16`。输出位于
   `build/<build>/`。
-- 四个根文件系统 `flash`、`sd`、`panel` 和 `usb` 位于 `build/rootfs/`。`make rootfs` 构建 `BOARD` 所用的根文件系统，`make firmware`
-  构建加载程序、OpenSBI 和设备树。
+- 四个根文件系统 `flash`、`sd`、`panel` 和 `usb` 位于 `build/rootfs/`。
+  `make rootfs` 构建 `BOARD` 所用的根文件系统，`make firmware` 构建加载程序、
+  OpenSBI 和设备树。
 - `make build` 在主机上构建加载程序和 OpenSBI，用 Buildroot 构建内核、rootfs
   和磁盘镜像（在 macOS 上在容器中运行）。
   磁盘镜像为 `build/rootfs/<rootfs>/buildroot/sdcard.img`。

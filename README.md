@@ -21,15 +21,17 @@ code is, and where the official documents of the chip and the boards are.
 ## Quick start
 
 There are 12 builds. Each needs at least 16 MB of flash and 16 MB of PSRAM.
-N32R16 is 32 MB of flash and 16 MB of PSRAM. The builds with "no" in the last
-column compile, but nobody ran them on hardware: please open an issue and
-tell how it goes. Each build has a file `*-<build>-flash.zip`.
+N32R16 is 32 MB of flash and 16 MB of PSRAM. The first three builds are for
+the Espressif modules alone, on any board with UART0: this page calls them
+"the module alone". The builds with "no" in the last column compile, but
+nobody ran them on hardware: please open an issue and tell how it goes. Each
+build has a file `*-<build>-flash.zip`.
 
 | Board | Build | Root | Terminal | Tested |
 | --- | --- | --- | --- | --- |
-| ESP32-S31-WROOM modules alone, 16 MB flash, 16 MB PSRAM | `esp32s31-n16r16` (the default) | flash | UART, native USB | yes |
-| the same, 32 MB flash, 16 MB PSRAM | `esp32s31-n32r16` | flash | UART, native USB | no |
-| the same, 16 MB flash, 32 MB PSRAM | `esp32s31-n16r32` | flash | UART, native USB | no |
+| ESP32-S31-WROOM-1-N16R16V<br>ESP32-S31-WROOM-1U-N16R16V<br>ESP32-S31-WROOM-3-N16R16V<br>ESP32-S31-WROOM-3U-N16R16V | `esp32s31-n16r16` (the default) | flash | UART, native USB | yes |
+| ESP32-S31-WROOM-1-N32R16V<br>ESP32-S31-WROOM-3-N32R16V | `esp32s31-n32r16` | flash | UART, native USB | no |
+| ESP32-S31-WROOM-1-N16R32V<br>ESP32-S31-WROOM-3-N16R32V | `esp32s31-n16r32` | flash | UART, native USB | no |
 | Waveshare ESP32-S31-Zero, N16R16 | `waveshare-zero-n16r16` | flash | native USB, UART | no |
 | Waveshare ESP32-S31-Zero, N32R16 | `waveshare-zero-n32r16` | flash | native USB, UART | no |
 | Waveshare ESP32-S31-Zero, N16R32 | `waveshare-zero-n16r32` | flash | native USB, UART | no |
@@ -87,8 +89,8 @@ mkdir -p /root/.ssh && chmod 700 /root/.ssh && echo 'ssh-ed25519 AAAA... you@hos
 
 Read the address with `ip -4 addr show wlan0` (`eth0` on the
 Function-CoreBoard-1 with a cable), then `ssh root@<address>`, or use
-`ssh root@esp32s31.local` (mDNS). To check the
-host key, run `dropbearkey -y -f /etc/dropbear/dropbear_ed25519_host_key |
+`ssh root@esp32s31.local` (mDNS). To check the host key, run
+`dropbearkey -y -f /etc/dropbear/dropbear_ed25519_host_key |
 tail -1` on the console. A new disk image or `make sdroot` gives the board a
 new host key and no `authorized_keys`; then run `ssh-keygen -R <address>`
 on your computer. For your own builds, put the key into

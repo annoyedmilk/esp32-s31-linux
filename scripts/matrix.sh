@@ -122,7 +122,9 @@ check() {
 			for m in $TESTED; do
 				case " $MEMORY " in *" $m "*) ;; *) die "$build: TESTED $m is not in MEMORY" ;; esac
 			done
-			grep -qF "\`$build\`" README.md || die "$build is not in README.md"
+			for f in README.md README.zh-CN.md; do
+				grep -qF "\`$build\`" $f || die "$build is not in $f"
+			done
 		)
 	done
 }
