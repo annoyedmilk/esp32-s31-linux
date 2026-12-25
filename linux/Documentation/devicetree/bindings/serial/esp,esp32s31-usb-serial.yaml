@@ -1,0 +1,44 @@
+# SPDX-License-Identifier: (GPL-2.0-only OR BSD-2-Clause)
+%YAML 1.2
+---
+$id: http://devicetree.org/schemas/serial/esp,esp32s31-usb-serial.yaml#
+$schema: http://devicetree.org/meta-schemas/core.yaml#
+
+title: Espressif ESP32-S31 USB Serial/JTAG controller
+
+maintainers:
+  - Marco Müller <hello@annoyedmilk.ch>
+
+description:
+  A fixed-function full-speed USB device with a CDC-ACM serial port and a
+  JTAG adapter. This is the serial port.
+
+allOf:
+  - $ref: serial.yaml#
+
+properties:
+  compatible:
+    const: esp,esp32s31-usb-serial
+
+  reg:
+    maxItems: 1
+
+  interrupts:
+    maxItems: 1
+
+required:
+  - compatible
+  - reg
+  - interrupts
+
+unevaluatedProperties: false
+
+examples:
+  - |
+    #include <dt-bindings/interrupt-controller/irq.h>
+
+    serial@20391000 {
+        compatible = "esp,esp32s31-usb-serial";
+        reg = <0x20391000 0x1000>;
+        interrupts = <41 2 IRQ_TYPE_LEVEL_HIGH>;
+    };

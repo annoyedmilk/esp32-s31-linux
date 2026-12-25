@@ -33,6 +33,12 @@ properties:
   "#phy-cells":
     const: 0
 
+  esp,device-mode:
+    type: boolean
+    description:
+      The port is a USB device. The PHY does not turn on the pull-downs of
+      a host.
+
 required:
   - compatible
   - reg
