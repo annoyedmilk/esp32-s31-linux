@@ -27,6 +27,10 @@ Each version, newest first. The update notes come first in each version.
 - Linux uses all 32 MB of flash and all 32 MB of PSRAM.
 - The native USB port (USB Serial/JTAG) has the kernel log and a login, on
   `ttyGS0`. The Korvo-1 and the Touch-LCD-4.3C use its pins for the panel.
+- Ethernet to a PC over one USB cable, on the high-speed port of the module
+  alone, the FeatherS31[D] and the WeAct board: the board is `10.55.0.2`, and
+  the PC gets its address with DHCP. By Jeronimo Garcia (bechampion), who
+  tested it on the WeAct board.
 - The device tree is no longer in the kernel: `flash.bin` has the one of the
   board. A change of it needs `make firmware`, but no new kernel.
 

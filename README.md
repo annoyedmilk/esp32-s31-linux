@@ -97,10 +97,11 @@ on your computer. For your own builds, put the key into
 ## Features
 
 The table has the three tested boards. The Zero and the FeatherS31 are as
-`esp32s31`, with an RGB LED (GPIO60 and GPIO45). The WeAct board is as
-`korvo1` without the LCD, touch and the USB host, with the RGB LED on
-GPIO42. The Touch-LCD-4.3C is as `korvo1`, with a GT911 for touch and an RTC,
-but no RGB LED.
+`esp32s31`, with an RGB LED (GPIO60 and GPIO45); the Zero has no high-speed
+USB port. The WeAct board is as `korvo1` without the LCD and touch, with the
+RGB LED on GPIO42, and its high-speed USB port is a device, not a host. The
+Touch-LCD-4.3C is as `korvo1`, with a GT911 for touch and an RTC, but no RGB
+LED.
 
 | Feature | `esp32s31` | `coreboard1` | `korvo1` |
 | --- | --- | --- | --- |
@@ -122,6 +123,7 @@ but no RGB LED.
 | Thread (IEEE 802.15.4): OpenThread border router for Matter, `ot-ctl`, or the radio of Home Assistant | no | yes | yes |
 | Ethernet (`eth0`) | no | Gigabit | a USB adapter |
 | USB host (DWC2) | no | the root stick; a second stick by hand | keyboards, mice, storage (FAT, exFAT) mounted at plug-in on `/mnt/usb`, Ethernet adapters |
+| Ethernet to a PC over the high-speed USB port (`usb0`), not tested by us | yes | no: the port is a host | no: the port is a host |
 | Name on the LAN (`esp32s31.local`, mDNS) | yes | yes | yes |
 | Reboot after a kernel panic or a hang (soft watchdog) | yes | yes | yes |
 | Crash log of the last boot after a panic or a hang (pstore) | yes | yes | yes |
@@ -273,6 +275,11 @@ scripts.
   `LED_TRIGGER` (`heartbeat`, `timer`, `default-on`, `netdev` with
   `LED_NETDEV`, `panic`) and `LED_COLOR` in `/etc/default/led` make it
   show a state.
+- **USB cable to a PC** (the module alone, FeatherS31, WeAct). Connect the
+  high-speed USB port, not the port of the console, to a PC with Linux or
+  macOS. The PC gets the address 10.55.0.1, and the board is `10.55.0.2`:
+  `ssh root@10.55.0.2`. The MAC address is a new one at each boot. Windows
+  has no driver for this device (CDC ECM).
 - **Network.** On the Korvo-1, a USB Ethernet adapter (CDC ECM or NCM,
   ASIX AX88179, Realtek RTL8152 or RTL8153) becomes `eth0` with DHCP.
   `/usr/share/examples/report.sh URL` sends the uptime and the free

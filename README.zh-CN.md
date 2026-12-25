@@ -93,8 +93,8 @@ mkdir -p /root/.ssh && chmod 700 /root/.ssh && echo 'ssh-ed25519 AAAA... you@hos
 ## 功能
 
 下表列出三种已测试的开发板。Zero 和 FeatherS31 与 `esp32s31` 相同，另有 RGB LED
-（GPIO60、GPIO45）。WeAct 与 `korvo1` 相同，但没有 LCD、触摸和 USB 主机，RGB LED 在
-GPIO42 上。Touch-LCD-4.3C 与 `korvo1` 相同，触摸为 GT911，另有 RTC，但没有 RGB LED。
+（GPIO60、GPIO45）。WeAct 与 `korvo1` 相同，但没有 LCD 和触摸，RGB LED 在 GPIO42 上，
+高速 USB 口是设备而不是主机。Touch-LCD-4.3C 与 `korvo1` 相同，触摸为 GT911，另有 RTC，但没有 RGB LED。
 
 | 功能 | `esp32s31` | `coreboard1` | `korvo1` |
 | --- | --- | --- | --- |
@@ -116,6 +116,7 @@ GPIO42 上。Touch-LCD-4.3C 与 `korvo1` 相同，触摸为 GT911，另有 RTC�
 | Thread（IEEE 802.15.4）：用于 Matter 的 OpenThread 边界路由器，`ot-ctl`，或作为 Home Assistant 的射频 | 否 | 是 | 是 |
 | 以太网（`eth0`） | 否 | 千兆 | USB 网卡 |
 | USB 主机（DWC2） | 否 | 根文件系统所在的 U 盘；第二个 U 盘需手动挂载 | 键盘、鼠标、存储设备（FAT、exFAT，插入时自动挂载到 `/mnt/usb`）、以太网适配器 |
+| 通过高速 USB 口与电脑进行以太网通信（`usb0`），我们未测试 | 是 | 否：该口为主机 | 否：该口为主机 |
 | 局域网名称（`esp32s31.local`，mDNS） | 是 | 是 | 是 |
 | 内核崩溃或系统挂起后重启（软件看门狗） | 是 | 是 | 是 |
 | 崩溃或挂起后保留上次启动的崩溃日志（pstore） | 是 | 是 | 是 |
@@ -244,6 +245,10 @@ GPIO42 上。Touch-LCD-4.3C 与 `korvo1` 相同，触摸为 GT911，另有 RTC�
   `/etc/default/led` 中的 `LED_TRIGGER`（`heartbeat`、`timer`、
   `default-on`、带 `LED_NETDEV` 的 `netdev`、`panic`）和 `LED_COLOR` 使
   LED 显示状态。
+- **USB 线连接电脑**（单独模组、FeatherS31、WeAct）。把高速 USB 口（不是控制台
+  所在的口）接到 Linux 或 macOS 电脑。电脑得到地址 10.55.0.1，开发板为
+  `10.55.0.2`：`ssh root@10.55.0.2`。每次启动的 MAC 地址都不同。Windows 没有
+  该设备（CDC ECM）的驱动。
 - **网络。** 在 Korvo-1 上，USB 以太网适配器（CDC ECM 或 NCM、ASIX
   AX88179、Realtek RTL8152 或 RTL8153）成为 `eth0` 并通过 DHCP 获取地址。
   `/usr/share/examples/report.sh URL` 通过 HTTPS 发送运行时间和空闲内存。

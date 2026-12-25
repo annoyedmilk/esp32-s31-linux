@@ -642,12 +642,22 @@ Function-CoreBoard-1 and the Korvo-1, the only DWC2 connector is a Type-A
 host port with a TPS2051C switch that drives VBUS: the root stick of the
 Function-CoreBoard-1 and the USB devices of the Korvo-1 use it. A gadget
 on it would lose the root disk or the USB devices, and the port cannot
-take VBUS from a host. The module alone has the DWC2 pads, but no
-connector is known. The boot log copy and JTAG are on the other
-controller, so a gadget would not cost them. Thus no board gets a gadget.
-For device mode, the FIFO RAM of 896 words would need the RX, EP0 and
-IN FIFO sizes of the gadget (patch 0004 sets only the host sizes), and
-buffer DMA through the sync engine, as the host uses.
+take VBUS from a host. These boards stay a host.
+
+The port of the WeAct board cannot supply 5 V, and the module alone and the
+FeatherS31 have no VBUS switch that we know. There the DWC2 is a device
+(`usb-gadget.dtsi`): an Ethernet device for a PC with `g_ether` (CDC ECM), as
+`usb0`. The kernel has only one role, so it has no USB host stack
+(`linux-gadget.fragment`).
+
+- **The role.** In peripheral mode, dwc2 gates the clock after its probe. When
+  the gadget starts and the clock is on again, the core has lost its forced
+  device mode, and the PC never sees the device. Patch 0026 sets the mode
+  again.
+- **The PHY.** The pull-downs of the data lines are for a host only
+  (`esp,device-mode`).
+- **The FIFOs** use 800 of the 896 words. The core has no descriptor DMA, and
+  the gadget copies with the CPU (patch 0004).
 
 ## The flash root without a card
 
@@ -800,7 +810,7 @@ boots or runs of each build on the Korvo-1.
 | Wi-Fi transport | `shared/esp32s31-hosted-shm.h` |
 | Bluetooth for Home Assistant | `tools/ble-ha/` (the proxy, Improv, an ATT server on the HCI user channel) |
 | The flash root | `bootloader/components/esp_hosted/shm_flash.c`, `linux/drivers/net/wireless/espressif/esp_hosted/esp_shm_flash.c` |
-| The boards | `boards/*.conf`, `memory/*.conf`, `rootfs/*.conf`, `scripts/matrix.sh`, `bootloader/main/board_*.c`, `br2-external/board/esp32s31/defconfig/*.fragment` (each build merges them into `br2-external/configs/*_defconfig`) |
+| The boards | `boards/*.conf`, `memory/*.conf`, `rootfs/*.conf`, `scripts/matrix.sh`, `bootloader/main/display.c`, `br2-external/board/esp32s31/defconfig/*.fragment` (each build merges them into `br2-external/configs/*_defconfig`) |
 | Pins and GPIO | `linux/drivers/pinctrl/pinctrl-esp32s31.c` (also `/dev/esp32s31-gpiomem` and the GPIO interrupts) |
 | The pinctrl tool | `tools/pinctrl/esp32s31.c` (the registers of a pin), `tools/pinctrl/pinctrl.c` (the command line) |
 | Clocks and resets | `linux/drivers/clk/clk-esp32s31.c` |
