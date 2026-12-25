@@ -278,8 +278,10 @@ scripts.
 - **USB cable to a PC** (the module alone, FeatherS31, WeAct). Connect the
   high-speed USB port, not the port of the console, to a PC with Linux or
   macOS. The PC gets the address 10.55.0.1, and the board is `10.55.0.2`:
-  `ssh root@10.55.0.2`. The MAC address is a new one at each boot. Windows
-  has no driver for this device (CDC ECM).
+  `ssh root@10.55.0.2`. The FeatherS31 has one connector for both: it is the
+  high-speed port after power-up, until you push the USB button. The MAC
+  address is a new one at each boot. Windows has no driver for this device
+  (CDC ECM).
 - **Network.** On the Korvo-1, a USB Ethernet adapter (CDC ECM or NCM,
   ASIX AX88179, Realtek RTL8152 or RTL8153) becomes `eth0` with DHCP.
   `/usr/share/examples/report.sh URL` sends the uptime and the free

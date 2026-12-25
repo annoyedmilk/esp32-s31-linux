@@ -247,7 +247,8 @@ mkdir -p /root/.ssh && chmod 700 /root/.ssh && echo 'ssh-ed25519 AAAA... you@hos
   LED 显示状态。
 - **USB 线连接电脑**（单独模组、FeatherS31、WeAct）。把高速 USB 口（不是控制台
   所在的口）接到 Linux 或 macOS 电脑。电脑得到地址 10.55.0.1，开发板为
-  `10.55.0.2`：`ssh root@10.55.0.2`。每次启动的 MAC 地址都不同。Windows 没有
+  `10.55.0.2`：`ssh root@10.55.0.2`。FeatherS31 只有一个接口：上电后为高速 USB
+  口，按下 USB 按键后变为控制台。每次启动的 MAC 地址都不同。Windows 没有
   该设备（CDC ECM）的驱动。
 - **网络。** 在 Korvo-1 上，USB 以太网适配器（CDC ECM 或 NCM、ASIX
   AX88179、Realtek RTL8152 或 RTL8153）成为 `eth0` 并通过 DHCP 获取地址。
