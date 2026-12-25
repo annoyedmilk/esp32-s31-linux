@@ -107,7 +107,7 @@ mkdir -p /root/.ssh && chmod 700 /root/.ssh && echo 'ssh-ed25519 AAAA... you@hos
 | --- | --- | --- | --- |
 | 根文件系统 | Flash 中的 squashfs，带可写的 UBIFS overlay | U 盘上的 ext4 | microSD 卡上的 ext4 |
 | 持久化 | 所有文件：overlay 位于 Flash 中 | U 盘上的所有文件 | 卡上的所有文件 |
-| Swap | zram（6 MiB） | 先 zram，再用 U 盘 p3 上的 64 MiB | 先 zram，再用卡 p3 上的 64 MiB |
+| Swap | zram（6 MiB；32 MB PSRAM 时为 16 MiB） | 先 zram，再用 U 盘 p3 上的 64 MiB | 先 zram，再用卡 p3 上的 64 MiB |
 | Linux 可用内存（MemTotal，v1.0.0，16 MB PSRAM） | 约 11.6 MiB | 约 11.1 MiB | 10.4 MiB |
 | UART 控制台（`ttyS0`），可用 `stty` 设为 9767 波特至 5 Mbaud | 是 | 是 | 是 |
 | 原生 USB 口上的控制台（`ttyGS0`）和 JTAG | 是 | 是 | 否：LCD 占用这些引脚 |
@@ -235,8 +235,8 @@ mkdir -p /root/.ssh && chmod 700 /root/.ssh && echo 'ssh-ed25519 AAAA... you@hos
 - **GPIO。** `gpiodetect`、`gpioinfo`、
   `gpioget --numeric -c gpiochip0 PIN`、`gpioset -t0 -c gpiochip0 PIN=1`、
   `/usr/share/examples/gpio.sh PIN [0|1]`。内核拒绝使用保留引脚。
-  `pinctrl get 47`、`pinctrl -p get`（Function-CoreBoard-1 上为 J2 引脚，其他为
-  模组的焊盘）、`pinctrl funcs 8` 和 `pinctrl set 47 op dh` 显示和设置功能、上下拉和电平。`set` 绕过内核驱动
+  `pinctrl get 47`、`pinctrl -p get`（Function-CoreBoard-1 上为 J2 引脚，Korvo-1
+  和单独模组上为模组的焊盘，其他开发板没有编号）、`pinctrl funcs 8` 和 `pinctrl set 47 op dh` 显示和设置功能、上下拉和电平。`set` 绕过内核驱动
   直接写寄存器：只用于调试。更多信息见 `pinctrl -h`。
   `/usr/share/examples/gpio-watch.sh PIN [rising|falling|both]` 打印每个
   边沿。`/usr/share/examples/button.sh PIN COMMAND` 在每次按下接到 GND 的

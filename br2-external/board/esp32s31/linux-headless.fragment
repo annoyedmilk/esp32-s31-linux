@@ -9,6 +9,5 @@
 # CONFIG_FB is not set
 # CONFIG_VT is not set
 # CONFIG_INPUT is not set
-# CONFIG_HID is not set
 # No script waits for a disk that comes later.
 # CONFIG_UEVENT_HELPER is not set

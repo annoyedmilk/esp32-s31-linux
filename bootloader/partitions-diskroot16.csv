@@ -1,5 +1,4 @@
-# The boards with their root on a disk: the microSD card of the
-# ESP32-S31-Korvo-1, the USB stick of the ESP32-S31-Function-CoreBoard-1.
+# The boards with their root on a disk: a microSD card or a USB stick.
 # Name,   Type, SubType, Offset,   Size,      Flags
 nvs,      data, nvs,     0x11000,  0x6000,
 phy_init, data, phy,     0x19000,  0x1000,

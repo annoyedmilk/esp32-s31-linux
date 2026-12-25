@@ -1,6 +1,6 @@
 # The root on a microSD card and a panel (rootfs/panel.conf): linux.config is
-# the config of the Korvo-1.  This adds the Waveshare 4.3C: its RTC, which
-# sets the clock at boot, and its status LED.
+# for it.  This adds the parts of the Waveshare 4.3C: its RTC, which sets the
+# clock at boot, and its status LED.
 CONFIG_RTC_CLASS=y
 CONFIG_RTC_DRV_PCF85063=y
 CONFIG_LEDS_GPIO=y

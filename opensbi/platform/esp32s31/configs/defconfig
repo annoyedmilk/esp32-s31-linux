@@ -1,1 +1,2 @@
-# Linux uses its built-in device tree.  OpenSBI gets no FDT.
+# The loader gives the device tree in a1.  OpenSBI passes it to Linux and does
+# not read it.

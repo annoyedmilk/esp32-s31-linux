@@ -113,7 +113,7 @@ The "disk boards" are those with their root on a card or a USB stick:
 | --- | --- | --- | --- |
 | Root | squashfs in the flash, with a writable UBIFS overlay | ext4 on the USB stick | ext4 on the microSD card |
 | Persistence | All files: the overlay is in the flash | All files on the stick | All files on the card |
-| Swap | zram (6 MiB) | zram, then 64 MiB on p3 of the stick | zram, then 64 MiB on p3 of the card |
+| Swap | zram (6 MiB, or 16 MiB with 32 MB of PSRAM) | zram, then 64 MiB on p3 of the stick | zram, then 64 MiB on p3 of the card |
 | RAM for Linux (MemTotal, v1.0.0, 16 MB of PSRAM) | about 11.6 MiB | about 11.1 MiB | 10.4 MiB |
 | UART console (`ttyS0`), 9767 baud to 5 Mbaud with `stty` | yes | yes | yes |
 | Console (`ttyGS0`) and JTAG on the native USB port | yes | yes | no: the LCD uses the pins |
@@ -259,7 +259,8 @@ scripts.
 - **GPIO.** `gpiodetect`, `gpioinfo`, `gpioget --numeric -c gpiochip0 PIN`,
   `gpioset -t0 -c gpiochip0 PIN=1`, `/usr/share/examples/gpio.sh PIN [0|1]`.
   The kernel refuses the reserved pins. `pinctrl get 47`, `pinctrl -p get`
-  (the J2 pins on the Function-CoreBoard-1, else the pads of the module),
+  (the J2 pins on the Function-CoreBoard-1, the pads of the module on the
+  Korvo-1 and on the module alone; no numbers for the other boards),
   `pinctrl funcs 8` and `pinctrl set 47 op dh` show and set the function,
   the pull and the level. `set` writes the registers past the kernel driver:
   use it only to debug. `pinctrl -h` tells more.

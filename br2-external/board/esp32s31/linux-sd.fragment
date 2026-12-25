@@ -1,4 +1,2 @@
 # The root on a microSD card, without a panel (rootfs/sd.conf).
 # CONFIG_SCSI is not set
-# No GMAC takes its MAC address from the eFuse.
-# CONFIG_NVMEM_ESP32S31_EFUSE is not set
