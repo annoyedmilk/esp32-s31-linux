@@ -1,5 +1,5 @@
-# The root on a disk, for the boards with one: the microSD card of korvo1
-# and the USB stick of coreboard1.  The disk has room, so these builds have
+# The root on a disk, for the boards with one: a microSD card or a USB stick
+# (sd, panel and usb of rootfs/).  The disk has room, so these builds have
 # the full set of workstation and debugging tools.
 #
 # gdbserver needs the C++ runtime.  The full debugger stays in the container.

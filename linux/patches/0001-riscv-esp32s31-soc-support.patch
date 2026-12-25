@@ -26,17 +26,6 @@ diff --git a/arch/riscv/Kconfig.socs b/arch/riscv/Kconfig.socs
 +	  standard RISC-V local interrupt CSRs.
 +
  endmenu # "SoC selection"
-diff --git a/arch/riscv/boot/dts/Makefile b/arch/riscv/boot/dts/Makefile
---- a/arch/riscv/boot/dts/Makefile
-+++ b/arch/riscv/boot/dts/Makefile
-@@ -3,6 +3,7 @@
- subdir-y += andes
- subdir-y += anlogic
- subdir-y += canaan
-+subdir-y += espressif
- subdir-y += eswin
- subdir-y += microchip
- subdir-y += renesas
 diff --git a/arch/riscv/kernel/entry.S b/arch/riscv/kernel/entry.S
 --- a/arch/riscv/kernel/entry.S
 +++ b/arch/riscv/kernel/entry.S

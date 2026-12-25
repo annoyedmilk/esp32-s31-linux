@@ -5,40 +5,17 @@
  * Author: Marco Müller <hello@annoyedmilk.ch>
  */
 /dts-v1/;
+#define RGB_LED_GPIO 37
 #include "esp32s31.dtsi"
-#include <dt-bindings/gpio/gpio.h>
+#include "panel.dtsi"
 
 / {
 	model = "Espressif ESP32-S31-Korvo-1";
 	compatible = "esp,esp32s31-korvo-1", "esp,esp32s31";
-
-	reserved-memory {
-		/* The LCD DMA reads it after the handoff, uncached (PMA). */
-		fb_region: framebuffer@50f40000 {
-			reg = <0x50f40000 0xc0000>;
-			no-map;
-		};
-	};
-
-	chosen {
-		stdout-path = "serial0:115200n8";
-
-		/* The panel of the loader; blank with USB Serial/JTAG on. */
-		framebuffer {
-			compatible = "simple-framebuffer";
-			width = <800>;
-			height = <480>;
-			stride = <(800 * 2)>;
-			format = "r5g6b5";
-			memory-region = <&fb_region>;
-		};
-	};
 };
 
 /* No card-detect or write-protect contact, and the root is on the card. */
 &sdmmc0 {
-	pinctrl-names = "default";
-	pinctrl-0 = <&sd_cfg>;
 	non-removable;
 	status = "okay";
 };
@@ -49,13 +26,6 @@
 &usb0 {
 	dr_mode = "host";
 	disable-over-current;
-	status = "okay";
-};
-
-/* WS2812 RGB LED on GPIO37. */
-&rgb_led {
-	pinctrl-names = "default";
-	pinctrl-0 = <&led_cfg>;
 	status = "okay";
 };
 
@@ -84,33 +54,6 @@
 		gpios = <39 GPIO_ACTIVE_LOW>;
 		output-high;
 		line-name = "sd-power";
-	};
-
-	/* The SD host on its IO MUX pins, function 4 */
-	sd_cfg: sd-cfg {
-		sd-clk-pins {
-			pinmux = <ESP32S31_IOMUX(24, 4)>;
-			bias-disable;
-			input-enable;
-			drive-strength = <40>;
-		};
-
-		sd-cmd-data-pins {
-			pinmux = <ESP32S31_IOMUX(20, 4)>,	/* D0 */
-				 <ESP32S31_IOMUX(21, 4)>,	/* D1 */
-				 <ESP32S31_IOMUX(22, 4)>,	/* D2 */
-				 <ESP32S31_IOMUX(23, 4)>,	/* D3 */
-				 <ESP32S31_IOMUX(25, 4)>;	/* CMD */
-			bias-pull-up;
-			input-enable;
-			drive-strength = <40>;
-		};
-	};
-
-	led_cfg: led-cfg {
-		led-pins {
-			pinmux = <ESP32S31_MATRIX_OUT(37, ESP32S31_SIG_RMT_OUT0)>;
-		};
 	};
 
 	i2c0_cfg: i2c0-cfg {

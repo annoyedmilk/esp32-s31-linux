@@ -5,6 +5,8 @@
 
 [ "$1" = start ] || exit 0
 
-echo
-echo "=== ESP32-S31 Linux / Buildroot ==="
+# On each console: the scripts write only to the main one.
+for tty in $(cat /sys/class/tty/console/active); do
+	printf '\n=== ESP32-S31 Linux / Buildroot ===\n' > "/dev/$tty"
+done
 echo 5 > /proc/sys/kernel/printk

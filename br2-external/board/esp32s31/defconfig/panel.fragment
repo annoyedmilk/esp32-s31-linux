@@ -1,0 +1,18 @@
+# rootfs/panel.conf, for the Korvo-1 and the Waveshare 4.3C: root on the
+# microSD card (diskroot.fragment), and the LCD with its touch controller.
+#
+# Thread and the examples of the disk boards, the USB stick mount, then the
+# desktop on the panel.
+BR2_ROOTFS_OVERLAY="$(BR2_EXTERNAL_ESP32S31_PATH)/board/esp32s31/rootfs-overlay $(BR2_EXTERNAL_ESP32S31_PATH)/board/esp32s31/rootfs-overlay-diskroot $(BR2_EXTERNAL_ESP32S31_PATH)/board/esp32s31/rootfs-overlay-hotplug $(BR2_EXTERNAL_ESP32S31_PATH)/board/esp32s31/rootfs-overlay-panel $(BR2_EXTERNAL_ESP32S31_PATH)/../local-overlay"
+BR2_LINUX_KERNEL_CONFIG_FRAGMENT_FILES="$(BR2_EXTERNAL_ESP32S31_PATH)/board/esp32s31/linux-panel.fragment"
+# A login on the panel.
+BR2_ROOTFS_POST_SCRIPT_ARGS="tty1"
+# The mouse on the panel console.
+BR2_PACKAGE_GPM=y
+# A desktop for the panel and a USB keyboard (the US keymap of the kernel):
+# tmux from diskroot.fragment with a status bar, and a chat client for it.
+# The web browser is links of diskroot.fragment.
+BR2_PACKAGE_IRSSI=y
+# evtest for the touch controller.  BusyBox has i2cdetect, i2cget and
+# i2ctransfer.
+BR2_PACKAGE_EVTEST=y

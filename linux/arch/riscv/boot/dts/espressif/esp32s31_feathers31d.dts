@@ -1,0 +1,78 @@
+// SPDX-License-Identifier: GPL-2.0+
+/*
+ * Unexpected Maker FeatherS31[D]: a WS2812 RGB LED on GPIO45, a blue LED on
+ * GPIO13, two I2C buses and a MAX17048 fuel gauge.  The pins are those of
+ * its CircuitPython port; the schematic is not public.
+ */
+/dts-v1/;
+#define RGB_LED_GPIO 45
+#include "esp32s31.dtsi"
+#include "flashroot.dtsi"
+
+/ {
+	model = "Unexpected Maker FeatherS31[D]";
+	compatible = "unexpectedmaker,feathers31d", "esp,esp32s31";
+
+	leds {
+		compatible = "gpio-leds";
+
+		led-0 {
+			color = <LED_COLOR_ID_BLUE>;
+			function = LED_FUNCTION_INDICATOR;
+			gpios = <&pinctrl 13 GPIO_ACTIVE_HIGH>;
+		};
+	};
+};
+
+&pinctrl {
+	/* The SoC list and the RGB LED. */
+	gpio-reserved-ranges = <26 9>, <41 1>, <45 1>, <58 2>;
+
+	/* The second 3.3 V regulator, which feeds the RGB LED. */
+	ldo2-hog {
+		gpio-hog;
+		gpios = <44 GPIO_ACTIVE_HIGH>;
+		output-high;
+		line-name = "ldo2";
+	};
+
+	i2c0_cfg: i2c0-cfg {
+		i2c0-pins {
+			pinmux = <ESP32S31_MATRIX_INOUT(7, ESP32S31_SIG_I2C0_SDA)>,
+				 <ESP32S31_MATRIX_INOUT(6, ESP32S31_SIG_I2C0_SCL)>;
+			bias-pull-up;
+			drive-open-drain;
+		};
+	};
+
+	i2c1_cfg: i2c1-cfg {
+		i2c1-pins {
+			pinmux = <ESP32S31_MATRIX_INOUT(16, ESP32S31_SIG_I2C1_SDA)>,
+				 <ESP32S31_MATRIX_INOUT(15, ESP32S31_SIG_I2C1_SCL)>;
+			bias-pull-up;
+			drive-open-drain;
+		};
+	};
+};
+
+/* The Feather header: GPIO7 (SDA) and GPIO6 (SCL). */
+&i2c0 {
+	pinctrl-names = "default";
+	pinctrl-0 = <&i2c0_cfg>;
+	clock-frequency = <100000>;
+	status = "okay";
+
+	/* The bus of the fuel gauge is a guess: see i2cdetect -y 0 and 1. */
+	battery@36 {
+		compatible = "maxim,max17048";
+		reg = <0x36>;
+	};
+};
+
+/* The vertical STEMMA QT connector: GPIO16 (SDA) and GPIO15 (SCL). */
+&i2c1 {
+	pinctrl-names = "default";
+	pinctrl-0 = <&i2c1_cfg>;
+	clock-frequency = <100000>;
+	status = "okay";
+};

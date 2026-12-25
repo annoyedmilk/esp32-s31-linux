@@ -5,9 +5,16 @@
  */
 
 #include <dt-bindings/clock/esp32s31-clk.h>
+#include <dt-bindings/gpio/gpio.h>
 #include <dt-bindings/interrupt-controller/irq.h>
 #include <dt-bindings/leds/common.h>
 #include <dt-bindings/pinctrl/esp32s31-pinctrl.h>
+
+/*
+ * scripts/build-dtb.sh defines PSRAM_MB, FLASH_MB, BOOTARGS and USB_CONSOLE
+ * from the conf files of the build.  A board with a WS2812 RGB LED defines
+ * RGB_LED_GPIO before it includes this file.
+ */
 
 / {
 	#address-cells = <1>;
@@ -16,8 +23,7 @@
 
 	memory@50000000 {
 		device_type = "memory";
-		/* 16 MiB PSRAM */
-		reg = <0x50000000 0x01000000>;
+		reg = <0x50000000 (PSRAM_MB * 0x100000)>;
 	};
 
 	reserved-memory {
@@ -77,6 +83,11 @@
 
 	aliases {
 		serial0 = &uart0;
+	};
+
+	chosen {
+		bootargs = BOOTARGS;
+		stdout-path = "serial0:115200n8";
 	};
 
 	cpus {
@@ -198,6 +209,35 @@
 			#interrupt-cells = <2>;
 			/* Flash, USB Serial/JTAG (33/34), 41 (no pin), UART0. */
 			gpio-reserved-ranges = <26 9>, <41 1>, <58 2>;
+
+			/* The SD host on its IO MUX pins, function 4 */
+			sd_cfg: sd-cfg {
+				sd-clk-pins {
+					pinmux = <ESP32S31_IOMUX(24, 4)>;
+					bias-disable;
+					input-enable;
+					drive-strength = <40>;
+				};
+
+				sd-cmd-data-pins {
+					pinmux = <ESP32S31_IOMUX(20, 4)>,	/* D0 */
+						 <ESP32S31_IOMUX(21, 4)>,	/* D1 */
+						 <ESP32S31_IOMUX(22, 4)>,	/* D2 */
+						 <ESP32S31_IOMUX(23, 4)>,	/* D3 */
+						 <ESP32S31_IOMUX(25, 4)>;	/* CMD */
+					bias-pull-up;
+					input-enable;
+					drive-strength = <40>;
+				};
+			};
+#ifdef RGB_LED_GPIO
+
+			led_cfg: led-cfg {
+				led-pins {
+					pinmux = <ESP32S31_MATRIX_OUT(RGB_LED_GPIO, ESP32S31_SIG_RMT_OUT0)>;
+				};
+			};
+#endif
 		};
 
 		clic: interrupt-controller@10a00000 {
@@ -221,6 +261,8 @@
 			clock-frequency = <50000000>;
 			resets = <&cnnt_sys ESP32S31_CNNT_RST_SDMMC>;
 			reset-names = "reset";
+			pinctrl-names = "default";
+			pinctrl-0 = <&sd_cfg>;
 			fifo-depth = <512>;
 			bus-width = <4>;
 			cap-sd-highspeed;
@@ -237,6 +279,17 @@
 			clocks = <&xtal>;
 		};
 
+		/* The CDC-ACM port of the native USB, on GPIO33 and GPIO34. */
+		usb_serial: serial@20391000 {
+			compatible = "esp,esp32s31-usb-serial";
+			reg = <0x20391000 0x1000>;
+			interrupt-parent = <&clic>;
+			interrupts = <41 2 IRQ_TYPE_LEVEL_HIGH>;
+#if !USB_CONSOLE
+			status = "disabled";
+#endif
+		};
+
 		/* WS2812 on RMT channel 0; the second reg powers the RMT RAM. */
 		rgb_led: led-controller@20355000 {
 			compatible = "esp,esp32s31-rmt-ws2812";
@@ -245,7 +298,12 @@
 				 <&hp_clkrst ESP32S31_CLK_RMT>;
 			clock-names = "sys", "core";
 			resets = <&hp_clkrst ESP32S31_RST_RMT>;
+#ifdef RGB_LED_GPIO
+			pinctrl-names = "default";
+			pinctrl-0 = <&led_cfg>;
+#else
 			status = "disabled";
+#endif
 
 			led {
 				color = <LED_COLOR_ID_RGB>;

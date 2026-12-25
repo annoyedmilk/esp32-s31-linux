@@ -21,26 +21,38 @@ ESP ROM -> ESP-IDF 2nd stage -> loader (hart 0) -> OpenSBI (hart 1) -> Linux (ha
 
 ## 快速开始
 
-共有三种构建。ESP32-S31-WROOM-3-N16R16V 模组是两块开发板上使用的模组。
+共有 12 种构建，均需要至少 16 MB Flash 和 16 MB PSRAM。最后一列为“否”的构建可以
+编译，但尚未在硬件上运行过：请提交 issue 告知结果。每种构建都有文件
+`*-<build>-flash.zip`。
 
-| 开发板 | 构建 | 根文件系统 | 发布文件 |
-| --- | --- | --- | --- |
-| 单独使用 ESP32-S31-WROOM-3-N16R16V 模组，任何带 UART0 的板子均可 | `esp32s31`（默认） | Flash | `*-esp32s31-flash.zip` |
-| ESP32-S31-Function-CoreBoard-1 | `coreboard1` | U 盘 | `*-coreboard1-flash.zip`、`*-coreboard1-usb.img.xz` |
-| ESP32-S31-Korvo-1 | `korvo1` | microSD 卡 | `*-korvo1-flash.zip`、`*-korvo1-sdcard.img.xz` |
+| 开发板 | 构建 | 根文件系统 | 终端 | 已测试 |
+| --- | --- | --- | --- | --- |
+| 单独使用 ESP32-S31-WROOM 模组，16 MB Flash、16 MB PSRAM | `esp32s31-n16r16` （默认） | Flash | UART, 原生 USB | 是 |
+| 同上，32 MB Flash、16 MB PSRAM | `esp32s31-n32r16` | Flash | UART, 原生 USB | 否 |
+| 同上，16 MB Flash、32 MB PSRAM | `esp32s31-n16r32` | Flash | UART, 原生 USB | 否 |
+| Waveshare ESP32-S31-Zero, N16R16 | `waveshare-zero-n16r16` | Flash | 原生 USB, UART | 否 |
+| Waveshare ESP32-S31-Zero, N32R16 | `waveshare-zero-n32r16` | Flash | 原生 USB, UART | 否 |
+| Waveshare ESP32-S31-Zero, N16R32 | `waveshare-zero-n16r32` | Flash | 原生 USB, UART | 否 |
+| Waveshare ESP32-S31-Zero, N32R32 | `waveshare-zero-n32r32` | Flash | 原生 USB, UART | 否 |
+| Unexpected Maker FeatherS31[D] | `feathers31d` | Flash | 原生 USB, UART | 否 |
+| WeAct Studio ESP32-S31-A | `weact-s31a` | `disk-sd`（microSD 卡） | USB@FS, UART | 否 |
+| Waveshare ESP32-S31-Touch-LCD-4.3C | `waveshare-lcd43c` | `disk-panel`（microSD 卡） | UART（USB 转串口）, LCD | 否 |
+| ESP32-S31-Korvo-1 | `korvo1` | `disk-panel`（microSD 卡） | UART（USB 转串口）, LCD | 是 |
+| ESP32-S31-Function-CoreBoard-1 | `coreboard1` | `disk-usb`（U 盘） | UART（USB 转串口）, 原生 USB | 是 |
 
 1. 从最新的[发布版本](https://github.com/annoyedmilk/esp32-s31-linux/releases)
    下载对应开发板的文件。
 2. 安装经过测试的 esptool：`pip install "esptool==5.7.0"`
    （版本见 `bootloader/esptool.version`）。
-3. 连接开发板的 UART 端口。Korvo-1 上是 UART Type-C 口。Korvo-1 和
+3. 连接“终端”一列中的第一个端口。“原生 USB”是芯片的 USB Serial/JTAG 端口，在
+   Linux 中为 `ttyGS0`。FeatherS31 上电后需按 USB 按键切换到 Serial/JTAG。
+   Korvo-1 上是 UART Type-C 口。Korvo-1 和
    Function-CoreBoard-1 的 USB 转串口芯片是 CP2102N，部分
    Function-CoreBoard-1 使用 CH9102X。
 4. 烧录：`esptool --chip esp32s31 -p PORT -b 921600 write-flash 0x0 flash.bin`
 5. 写入磁盘镜像，例如使用 [Etcher](https://etcher.io/)。磁盘上的所有数据都会丢失。
-   Korvo-1：将 `*-korvo1-sdcard.img.xz` 写入 microSD 卡。
-   Function-CoreBoard-1：将 `*-coreboard1-usb.img.xz` 写入 U 盘。
-   然后将磁盘插入开发板。单独使用模组时不需要磁盘。
+   “根文件系统”一列给出镜像名：`disk-sd` 即文件 `*-disk-sd.img.xz`。
+   然后将磁盘插入开发板。根文件系统在 Flash 中的构建不需要磁盘。
 6. 在同一端口打开终端，波特率 115200。按复位键。控制台显示
    `=== ESP32-S31 Linux / Buildroot ===` 后，即以 root 身份登录。
 
@@ -80,6 +92,10 @@ mkdir -p /root/.ssh && chmod 700 /root/.ssh && echo 'ssh-ed25519 AAAA... you@hos
 
 ## 功能
 
+下表列出三种已测试的开发板。Zero 和 FeatherS31 与 `esp32s31` 相同，另有 RGB LED
+（GPIO60、GPIO45）。WeAct 与 `korvo1` 相同，但没有 LCD、触摸和 USB 主机，RGB LED 在
+GPIO42 上。Touch-LCD-4.3C 与 `korvo1` 相同，触摸为 GT911，另有 RTC，但没有 RGB LED。
+
 | 功能 | `esp32s31` | `coreboard1` | `korvo1` |
 | --- | --- | --- | --- |
 | 根文件系统 | Flash 中的 squashfs，带可写的 UBIFS overlay | U 盘上的 ext4 | microSD 卡上的 ext4 |
@@ -87,7 +103,7 @@ mkdir -p /root/.ssh && chmod 700 /root/.ssh && echo 'ssh-ed25519 AAAA... you@hos
 | Swap | zram（6 MiB） | 先 zram，再用 U 盘 p3 上的 64 MiB | 先 zram，再用卡 p3 上的 64 MiB |
 | Linux 可用内存（MemTotal） | 约 11.6 MiB | 约 11.1 MiB | 10.4 MiB |
 | UART 控制台（`ttyS0`），可用 `stty` 设为 9767 波特至 5 Mbaud | 是 | 是 | 是 |
-| 原生 USB 口上的启动日志副本和 JTAG | 是 | 是 | 否：LCD 占用这些引脚 |
+| 原生 USB 口上的控制台（`ttyGS0`）和 JTAG | 是 | 是 | 否：LCD 占用这些引脚 |
 | LCD 控制台、USB 键盘、tmux 桌面、触摸（GT1151） | 否 | 否 | 是 |
 | Wi-Fi station（`wlan0`）：WPA2 和 WPA3 个人版 | 是 | 是 | 是 |
 | Wi-Fi 企业版（PEAP、TTLS、TLS） | 可用，未测试 | 可用，未测试 | 可用，未测试 |
@@ -220,9 +236,8 @@ mkdir -p /root/.ssh && chmod 700 /root/.ssh && echo 'ssh-ed25519 AAAA... you@hos
   J2 上的器件，在 `esp32s31_coreboard1.dts` 中把 `&i2c1` 设为
   `status = "okay"`（SDA 在第 13 脚，SCL 在第 14 脚），并加 4.7 kΩ 上拉
   电阻到 3V3。单独模组在 `esp32s31.dts` 中有一个 GPIO47 和 GPIO48 上的示例
-  总线，还需要在 `linux-esp32s31.fragment` 中打开 `CONFIG_I2C`。每次修改
-  都需要新内核。
-- **LED**（Function-CoreBoard-1、Korvo-1）。
+  总线。修改设备树后运行 `make firmware` 即可，不需要新内核。
+- **LED**（带 WS2812 的开发板）。
   `/usr/share/examples/led.sh R G B`（0 到 255）设置 WS2812：它写入
   `/sys/class/leds/rgb:status` 的 `multi_intensity` 和 `brightness`。在
   Korvo-1 上，`micropython /usr/share/examples/led.py R G B` 作用相同。
@@ -248,8 +263,8 @@ mkdir -p /root/.ssh && chmod 700 /root/.ssh && echo 'ssh-ed25519 AAAA... you@hos
 - **网页。** 打开端口 8080，然后
   `httpd -p 8080 -h /usr/share/examples/www` 提供一个可设置引脚的网页，在
   磁盘板上还可设置 LED。网页没有密码：只在可信的网络中打开该端口。
-- **开机自启动。** 开发板运行磁盘 p1 上的 `autostart.sh`（Korvo-1 上为
-  `/mnt/sd`，Function-CoreBoard-1 上为 `/mnt/usb`），或
+- **开机自启动。** 开发板运行磁盘 p1 上的 `autostart.sh`（卡为
+  `/mnt/sd`，U 盘为 `/mnt/usb`），或
   `/root/autostart.sh`。输出保存在 `/tmp/autostart.log`。
   `/usr/share/examples/autostart.sh` 是模板。
   `scp file root@<address>:/mnt/sd/` 可将文件复制到 p1。
@@ -272,7 +287,7 @@ mkdir -p /root/.ssh && chmod 700 /root/.ssh && echo 'ssh-ed25519 AAAA... you@hos
 
 构建可在 macOS 或 Linux 主机上运行，需要：
 
-- GNU make（在 macOS 上：`brew install make`）。
+- GNU make 和设备树编译器 `dtc`（在 macOS 上：`brew install make dtc`）。
 - ESP-IDF，位于 `~/esp/esp-idf`，检出到 `bootloader/esp-idf.version` 中的
   提交，并带有 `riscv32-esp-elf` 工具链、ESP-Hosted 补丁和向后移植补丁
   （`make bootloader` 会给出命令）。
@@ -294,17 +309,20 @@ make flash   BOARD=korvo1 FLASH_PORT=/dev/cu.usbserial-XXXX
 make monitor BOARD=korvo1 SERIAL_PORT=/dev/cu.usbserial-XXXX
 ```
 
-- `BOARD` 选择目标板的构建：`esp32s31`（默认）、`coreboard1` 或 `korvo1`。
-  输出位于 `build/<board>/`。
+- `BOARD` 选择构建：`make boards` 列出全部，默认为 `esp32s31-n16r16`。输出位于
+  `build/<build>/`。
+- 各开发板共用四个根文件系统：`flash`、`sd`、`panel` 和 `usb`，位于
+  `build/rootfs/`。`make rootfs` 构建 `BOARD` 所用的根文件系统，`make firmware`
+  构建加载程序、OpenSBI 和设备树。
 - `make build` 在主机上构建加载程序和 OpenSBI，用 Buildroot 构建内核、rootfs
-  和磁盘镜像（在 macOS 上在容器中运行）。对于 `korvo1` 和 `coreboard1`，
-  磁盘镜像为 `build/<board>/buildroot/sdcard.img`。
+  和磁盘镜像（在 macOS 上在容器中运行）。
+  磁盘镜像为 `build/rootfs/<rootfs>/buildroot/sdcard.img`。
 - `make monitor` 复位开发板，等待启动横幅，然后作为终端保持打开。按 `Ctrl-]`
   退出。如果 `SERIAL_PORT` 的 RTS 线无法复位开发板，请设置 `RESET_PORT`。
 - `make sdwrite SD_DISK=/dev/diskN` 将磁盘镜像写入卡或 U 盘。`make sdpart`
   为大容量磁盘分区。`make sdroot` 只写入根分区，用于更新。这些目标会擦除数据，
   执行前会先询问。它们需要 macOS：在 Linux 上请用 `dd` 写入 `sdcard.img`。
-- `make rootfs-clean BOARD=...` 删除一个开发板的 Buildroot 输出，用于从头构建。
+- `make rootfs-clean ROOTFS=...` 删除一个根文件系统的 Buildroot 输出，用于从头构建。
 - `scripts/reset-monitor.py --port PORT --no-reset --success-pattern ""
   --cmd COMMAND` 在控制台上运行 shell 命令，在第一个失败的命令处停止。
 - Korvo-1 的 UART 端口每次打开时开发板都会复位。

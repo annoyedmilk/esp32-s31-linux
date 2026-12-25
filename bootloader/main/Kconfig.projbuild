@@ -1,10 +1,28 @@
 menu "ESP32-S31 Linux loader"
 
+config S31_LINUX_PSRAM_MB
+    int "Size of the PSRAM in MB"
+    default 16
+    help
+        scripts/matrix.sh sets this and the panel from boards/*.conf.
+
 config S31_LINUX_DISPLAY
-    bool "Start the 800x480 RGB panel of the ESP32-S31-Korvo-1"
+    bool "Start an 800x480 RGB panel"
     default n
     help
         The loader starts the panel and keeps its frame buffer at
-        0x50F40000 for Linux.  sdkconfig.defaults.korvo1 sets it.
+        0x50F40000 for Linux.
+
+choice S31_LINUX_PANEL
+    prompt "Panel"
+    depends on S31_LINUX_DISPLAY
+
+config S31_LINUX_PANEL_KORVO1
+    bool "ESP32-S31-Korvo-1"
+
+config S31_LINUX_PANEL_WAVESHARE_LCD43C
+    bool "Waveshare ESP32-S31-Touch-LCD-4.3C"
+
+endchoice
 
 endmenu

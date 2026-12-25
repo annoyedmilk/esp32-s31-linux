@@ -5,6 +5,7 @@
 #include <stdint.h>
 #include <inttypes.h>
 #include <string.h>
+#include "sdkconfig.h"
 #include "esp_log.h"
 #include "esp_err.h"
 #include "esp_lcd_panel_ops.h"
@@ -26,7 +27,21 @@
 #define LCD_H_RES              800U
 #define LCD_V_RES              480U
 #define LCD_FB_SIZE            (LCD_H_RES * LCD_V_RES * 2U)
+
+/* The two panels use the same data and sync pins. */
+#if CONFIG_S31_LINUX_PANEL_WAVESHARE_LCD43C
+#define LCD_PCLK_HZ            16000000U
+#define LCD_DISP_GPIO          -1  /* a pull-up; GPIO38 is the audio clock */
+#define LCD_PORCHES \
+    .hsync_pulse_width = 4,  .hsync_back_porch = 8,  .hsync_front_porch = 8, \
+    .vsync_pulse_width = 4,  .vsync_back_porch = 8,  .vsync_front_porch = 8
+#else
 #define LCD_PCLK_HZ            18000000U
+#define LCD_DISP_GPIO          38
+#define LCD_PORCHES \
+    .hsync_pulse_width = 40, .hsync_back_porch = 40, .hsync_front_porch = 48, \
+    .vsync_pulse_width = 23, .vsync_back_porch = 32, .vsync_front_porch = 13
+#endif
 
 /* The descriptor ring, outside the heap: the DMA reads it after the handoff. */
 #define LCD_DMA_LINK_ADDR      0x2F079000U
@@ -127,12 +142,7 @@ bool display_init(void)
             .pclk_hz = LCD_PCLK_HZ,
             .h_res = LCD_H_RES,
             .v_res = LCD_V_RES,
-            .hsync_pulse_width = 40,
-            .hsync_back_porch = 40,
-            .hsync_front_porch = 48,
-            .vsync_pulse_width = 23,
-            .vsync_back_porch = 32,
-            .vsync_front_porch = 13,
+            LCD_PORCHES,
             .flags.pclk_active_neg = true,
         },
         .data_width = 16,
@@ -145,7 +155,7 @@ bool display_init(void)
         .vsync_gpio_num = 45,
         .de_gpio_num = 43,
         .pclk_gpio_num = 40,
-        .disp_gpio_num = 38,
+        .disp_gpio_num = LCD_DISP_GPIO,
         .data_gpio_nums = {
             8, 9, 10, 11, 12, 13, 14, 15,
             16, 17, 18, 19, 33, 34, 35, 36,

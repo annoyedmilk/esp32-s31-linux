@@ -1,7 +1,8 @@
 #!/bin/sh
 # SPDX-License-Identifier: MIT
 # Install the host packages and ESP-IDF for "make build", on Ubuntu 24.04.
-# The release workflow uses it.
+# The release workflow uses it.  With the argument "packages", no ESP-IDF:
+# "make rootfs" does not need it.
 set -eu
 
 cd "$(dirname "$0")/.."
@@ -14,7 +15,8 @@ DEBIAN_FRONTEND=noninteractive $sudo apt-get install -y --no-install-recommends 
 	dosfstools file findutils git gzip libncurses-dev make mtools patch \
 	perl python3 python3-pip python3-venv rsync sed tar unzip wget \
 	xz-utils zip cmake ninja-build flex bison gperf ccache libffi-dev \
-	libssl-dev libusb-1.0-0
+	libssl-dev libusb-1.0-0 device-tree-compiler jq
+[ "${1:-}" != packages ] || exit 0
 
 # ESP-IDF at the tested commit, only with the tools for this chip.
 : "${IDF_PATH:=$HOME/esp/esp-idf}"

@@ -1,28 +1,31 @@
 #!/bin/sh
 # SPDX-License-Identifier: MIT
-# The Buildroot steps of one board.  The Makefile runs this where Buildroot
-# runs: on a Linux host directly, on macOS in the build container.
+# The Buildroot steps of one root file system of rootfs/*.conf, which all of
+# its boards share.  The Makefile runs this where Buildroot runs: on a Linux
+# host directly, on macOS in the build container.
 #
-#   BOARD=korvo1 scripts/buildroot.sh COMMAND
+#   ROOTFS=panel scripts/buildroot.sh COMMAND
 #
-#   rootfs        kernel, userspace and images, then copy them to build/BOARD
+#   rootfs        kernel, userspace and images, then copy them to
+#                 build/rootfs/ROOTFS
 #   kernel        only the kernel
 #   kernel-check  dry-run linux/patches on a pristine tree
-#   kernel-compile  compile the kernel of the board there, without Buildroot
+#   kernel-compile  compile the kernel there, without Buildroot, and the
+#                 device tree of each build of ROOTFS
 #   defconfigs    only write br2-external/configs/
-#   vmlinux       copy vmlinux to build/BOARD
-#   clean         remove the Buildroot output of the board
+#   vmlinux       copy vmlinux to build/rootfs/ROOTFS
+#   clean         remove the Buildroot output of ROOTFS
 #   other         a Buildroot target: menuconfig, linux-menuconfig, legal-info
 #
-# BR is the directory of the outputs (BR/BOARD) and the downloads (BR/dl).
+# BR is the directory of the outputs (BR/ROOTFS) and the downloads (BR/dl).
 set -eu
 
 work=$(cd "$(dirname "$0")/.." && pwd)
-board=${BOARD:?set BOARD}
+rootfs=${ROOTFS:?set ROOTFS}
 : "${BR:=$work/build/br}"
 # GCC needs approximately 1 GB for each job: with more jobs, OOM killed cc1plus.
 : "${BR_JOBS:=5}"
-out=$BR/$board
+out=$BR/$rootfs
 ext=$work/br2-external
 linux_version=$(sed -n 's/^BR2_LINUX_KERNEL_CUSTOM_VERSION_VALUE="\(.*\)"/\1/p' \
 	"$ext/board/esp32s31/defconfig/common.fragment")
@@ -34,15 +37,16 @@ br() {
 
 # The fragments in git are the reference.  Each build applies them again.
 configure() {
-	"$work/scripts/mkdefconfigs.sh" "$board"
-	br "${board}_defconfig"
+	"$work/scripts/mkdefconfigs.sh" "$rootfs"
+	br "${rootfs}_defconfig"
 }
 
 # Buildroot ignores changes to linux/ after the extract: hash, then dirclean.
+# The kernel does not have the device trees.
 kernel_sync() {
 	sum=$({
-		find "$work/linux" -type f ! -name '._*' | sort | xargs cat
-		cat "$ext"/board/esp32s31/linux* "$ext/configs/${board}_defconfig" \
+		find "$work/linux" -type f ! -name '._*' ! -path '*/boot/dts/*' | sort | xargs cat
+		cat "$ext"/board/esp32s31/linux* "$ext/configs/${rootfs}_defconfig" \
 			"$work"/shared/*.h "$ext"/package/esp-hosted-linux/* \
 			"$work"/external/esp-hosted-linux/host/*.c \
 			"$work"/external/esp-hosted-linux/host/include/*.h
@@ -65,18 +69,29 @@ tools() {
 	done
 }
 
-# Copy the images to build/BOARD: Image and linux.size, the root for the
+# Copy the images to build/rootfs/ROOTFS: Image and linux.size, the root for the
 # flash, the marker of a root with files of local-overlay/ (post-build.sh),
-# and to build/BOARD/buildroot the images for a disk.
+# and to its buildroot/ the images for a disk.  include/ has the headers for
+# scripts/build-dtb.sh.
 copy() {
-	dst=$work/build/$board
+	dst=$work/build/rootfs/$rootfs
 	mkdir -p "$dst/buildroot"
 	rm -f "$dst/local-overlay-used"
 	cp "$out/images/Image" "$out/images/linux.size" "$dst/"
+	dt_bindings "$out/build/linux-$linux_version" "$dst/include"
 	for f in local-overlay-used rootfs.squashfs buildroot/rootfs.ext2 buildroot/sdcard.img; do
 		if [ -f "$out/images/${f##*/}" ]; then
 			cp "$out/images/${f##*/}" "$dst/$f"
 		fi
+	done
+}
+
+# KERNEL DEST: copy the headers of the kernel release that the device trees use.
+dt_bindings() {
+	rm -rf "$2"
+	mkdir -p "$2/dt-bindings"
+	for d in gpio input interrupt-controller leds; do
+		cp -RL "$1/include/dt-bindings/$d" "$2/dt-bindings/"
 	done
 }
 
@@ -111,7 +126,7 @@ kernel_tree() {
 	apply "$BR/check" "$work"/linux/patches/*.patch
 }
 
-# Compile the kernel of the board in BR/check, with the files that external.mk
+# Compile the kernel of ROOTFS in BR/check, with the files that external.mk
 # and br2-external/linux/ copy.  Without the regulatory.db of the root.
 kernel_compile() {
 	tar -C "$work/linux" --exclude=./patches -cf - . | tar -C "$BR/check" -xf -
@@ -122,9 +137,9 @@ kernel_compile() {
 	cp -R "$BR/check-hosted"/host/*.c "$BR/check-hosted/host/include" \
 		"$work/shared/esp32s31-hosted-shm.h" \
 		"$BR/check/drivers/net/wireless/espressif/esp_hosted/"
-	"$work/scripts/mkdefconfigs.sh" "$board"
+	"$work/scripts/mkdefconfigs.sh" "$rootfs"
 	fragments=$(sed -n 's/^BR2_LINUX_KERNEL_CONFIG_FRAGMENT_FILES="\(.*\)"/\1/p' \
-		"$ext/configs/${board}_defconfig" | sed "s,\$(BR2_EXTERNAL_ESP32S31_PATH),$ext,g")
+		"$ext/configs/${rootfs}_defconfig" | sed "s,\$(BR2_EXTERNAL_ESP32S31_PATH),$ext,g")
 	(
 		cd "$BR/check"
 		export ARCH=riscv CROSS_COMPILE="${CROSS_COMPILE:-riscv64-linux-gnu-}"
@@ -133,12 +148,21 @@ kernel_compile() {
 			$fragments >/dev/null
 		sed -i '/^CONFIG_EXTRA_FIRMWARE/d' .config
 		make -s olddefconfig
-		targets="Image dtbs"
+		targets=Image
 		! grep -q '^CONFIG_MODULES=y' .config || targets="$targets modules"
 		# shellcheck disable=SC2086
 		make -s -j"$(nproc)" KCFLAGS=-Werror $targets
 	)
-	echo "$board: the kernel compiles"
+	echo "$rootfs: the kernel compiles"
+	dt_bindings "$BR/check" "$BR/check-include"
+	for b in $("$work/scripts/matrix.sh" list); do
+		(
+			eval "$("$work/scripts/matrix.sh" env "$b")"
+			[ "$ROOTFS" = "$rootfs" ] || exit 0
+			"$work/scripts/build-dtb.sh" "$b" "$BR/check-include" "$BR/check/$b.dtb"
+			echo "$b: the device tree compiles"
+		)
+	done
 }
 
 case ${1:?usage: $0 COMMAND} in
@@ -166,14 +190,14 @@ kernel-check)
 kernel-compile)
 	kernel_tree
 	kernel_compile
-	rm -rf "$BR/check" "$BR/check-hosted"
+	rm -rf "$BR/check" "$BR/check-hosted" "$BR/check-include"
 	;;
 defconfigs)
 	"$work/scripts/mkdefconfigs.sh"
 	;;
 # vmlinux has 100 MB of DWARF, so copy it only when GDB needs it.
 vmlinux)
-	cp "$out/build/linux-$linux_version/vmlinux" "$work/build/$board/"
+	cp "$out/build/linux-$linux_version/vmlinux" "$work/build/rootfs/$rootfs/"
 	;;
 # The downloads stay.
 clean)

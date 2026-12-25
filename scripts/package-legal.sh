@@ -2,11 +2,12 @@
 # SPDX-License-Identifier: MIT
 # The licences and the sources of a release, next to its images.
 #
-#   scripts/package-legal.sh collect BOARD    after "make build":
-#       the legal-info of Buildroot and the licence files of the loader,
-#       in build/legal/BOARD/
+#   scripts/package-legal.sh rootfs ROOTFS    after "make rootfs":
+#       the legal-info of Buildroot, in build/legal/ROOTFS/
+#   scripts/package-legal.sh loader BUILD     after "make firmware":
+#       the licence files of the loader, in build/legal/BUILD/
 #   scripts/package-legal.sh bundle VERSION DEST    with build/legal/* of
-#       all boards: esp32s31-linux-VERSION-licenses.tar.xz and
+#       all builds: esp32s31-linux-VERSION-licenses.tar.xz and
 #       esp32s31-linux-VERSION-sources.tar in DEST
 set -eu
 
@@ -23,18 +24,24 @@ known='the Buildroot source code has not been saved
 ble-ha-local: cannot save license (BLE_HA_LICENSE_FILES not defined)
 thread-relay-local: cannot save license (THREAD_RELAY_LICENSE_FILES not defined)'
 
-collect() {
+rootfs() {
 	br=$BR/$1
 	out=build/legal/$1
-	BOARD=$1 scripts/buildroot.sh legal-info
+	ROOTFS=$1 scripts/buildroot.sh legal-info
 	new=$(sed -n 's/^WARNING: //p' "$br/legal-info/README" | grep -vxF "$known" || true)
 	if [ -n "$new" ]; then
 		printf 'legal-info has new warnings:\n%s\n' "$new" >&2
 		exit 1
 	fi
 	rm -rf "$out"
-	mkdir -p "$out/loader"
+	mkdir -p "$out"
 	cp -a "$br/legal-info/." "$out/buildroot"
+}
+
+loader() {
+	out=build/legal/$1
+	rm -rf "$out"
+	mkdir -p "$out/loader"
 	# The licence files of the components in the loader, and of ESP-IDF.
 	cp "$IDF_PATH/LICENSE" "$IDF_PATH/docs/en/COPYRIGHT.rst" "$out/loader/"
 	python3 -c 'import json, sys
@@ -55,7 +62,7 @@ merge() {
 	[ -d "$1" ] || return 0
 	(cd "$1" && find . -type f) | while read -r f; do
 		if [ -e "$2/$f" ]; then
-			cmp -s "$1/$f" "$2/$f" || { echo "$f differs between the boards" >&2; exit 1; }
+			cmp -s "$1/$f" "$2/$f" || { echo "$f differs between the builds" >&2; exit 1; }
 		else
 			mkdir -p "$2/${f%/*}"
 			cp "$1/$f" "$2/$f"
@@ -77,7 +84,7 @@ of the same release has the sources.
   patches of linux/ and the ESP-Hosted host driver with its patches in
   br2-external/package/esp-hosted-linux/ (repo/ of the source bundle).
 - The root file system and the disk images: the packages of
-  buildroot/BOARD/manifest.csv, their texts in licenses/.  The GCC runtime
+  buildroot/ROOTFS/manifest.csv, their texts in licenses/.  The GCC runtime
   libraries come from the host packages of host-manifest.csv, their texts
   in host-licenses/.  Buildroot itself is in repo/external/buildroot.
 - The loader: ESP-IDF $(cat bootloader/esp-idf.version) with
@@ -105,10 +112,12 @@ bundle() {
 	rm -rf build/bundle
 	mkdir -p "$lic/buildroot" "$lic/esp-hosted-linux" "$lic/opensbi" "$src/repo"
 	for b in build/legal/*; do
-		mkdir -p "$lic/buildroot/${b##*/}"
-		for f in README manifest.csv host-manifest.csv buildroot.config; do
-			cp "$b/buildroot/$f" "$lic/buildroot/${b##*/}/"
-		done
+		if [ -d "$b/buildroot" ]; then
+			mkdir -p "$lic/buildroot/${b##*/}"
+			for f in README manifest.csv host-manifest.csv buildroot.config; do
+				cp "$b/buildroot/$f" "$lic/buildroot/${b##*/}/"
+			done
+		fi
 		merge "$b/buildroot/licenses" "$lic/licenses"
 		merge "$b/buildroot/host-licenses" "$lic/host-licenses"
 		merge "$b/loader" "$lic/loader"
@@ -128,7 +137,8 @@ bundle() {
 }
 
 case ${1:-} in
-collect) collect "${2:?usage: $0 collect BOARD}" ;;
+rootfs) rootfs "${2:?usage: $0 rootfs ROOTFS}" ;;
+loader) loader "${2:?usage: $0 loader BUILD}" ;;
 bundle) bundle "${2:?usage: $0 bundle VERSION DEST}" "${3:?usage: $0 bundle VERSION DEST}" ;;
-*) echo "usage: $0 collect BOARD | bundle VERSION DEST" >&2; exit 2 ;;
+*) echo "usage: $0 rootfs ROOTFS | loader BUILD | bundle VERSION DEST" >&2; exit 2 ;;
 esac

@@ -20,27 +20,41 @@ release.
 
 ## Quick start
 
-There are three builds. The ESP32-S31-WROOM-3-N16R16V module is the module
-of the two boards.
+There are 12 builds. A build needs 16 MB or more of flash and of PSRAM. The
+builds with "no" in the last column compile, but nobody ran them on hardware:
+please open an issue and tell how it goes. Each build has a file
+`*-<build>-flash.zip`.
 
-| Board | Build | Root | Release files |
-| --- | --- | --- | --- |
-| ESP32-S31-WROOM-3-N16R16V module alone, on any board with UART0 | `esp32s31` (the default) | flash | `*-esp32s31-flash.zip` |
-| ESP32-S31-Function-CoreBoard-1 | `coreboard1` | USB stick | `*-coreboard1-flash.zip`, `*-coreboard1-usb.img.xz` |
-| ESP32-S31-Korvo-1 | `korvo1` | microSD card | `*-korvo1-flash.zip`, `*-korvo1-sdcard.img.xz` |
+| Board | Build | Root | Terminal | Tested |
+| --- | --- | --- | --- | --- |
+| ESP32-S31-WROOM modules alone, 16 MB flash, 16 MB PSRAM | `esp32s31-n16r16` (the default) | flash | UART, native USB | yes |
+| the same, 32 MB flash, 16 MB PSRAM | `esp32s31-n32r16` | flash | UART, native USB | no |
+| the same, 16 MB flash, 32 MB PSRAM | `esp32s31-n16r32` | flash | UART, native USB | no |
+| Waveshare ESP32-S31-Zero, N16R16 | `waveshare-zero-n16r16` | flash | native USB, UART | no |
+| Waveshare ESP32-S31-Zero, N32R16 | `waveshare-zero-n32r16` | flash | native USB, UART | no |
+| Waveshare ESP32-S31-Zero, N16R32 | `waveshare-zero-n16r32` | flash | native USB, UART | no |
+| Waveshare ESP32-S31-Zero, N32R32 | `waveshare-zero-n32r32` | flash | native USB, UART | no |
+| Unexpected Maker FeatherS31[D] | `feathers31d` | flash | native USB, UART | no |
+| WeAct Studio ESP32-S31-A | `weact-s31a` | `disk-sd` on a microSD card | USB@FS, UART | no |
+| Waveshare ESP32-S31-Touch-LCD-4.3C | `waveshare-lcd43c` | `disk-panel` on a microSD card | UART (USB bridge), LCD | no |
+| ESP32-S31-Korvo-1 | `korvo1` | `disk-panel` on a microSD card | UART (USB bridge), LCD | yes |
+| ESP32-S31-Function-CoreBoard-1 | `coreboard1` | `disk-usb` on a USB stick | UART (USB bridge), native USB | yes |
 
 1. Get the files of your board from the newest
    [release](https://github.com/annoyedmilk/esp32-s31-linux/releases).
 2. Install the tested esptool: `pip install "esptool==5.7.0"`
    (the version in `bootloader/esptool.version`).
-3. Connect the UART port of the board. On the Korvo-1, this is the UART
-   Type-C port. The USB bridge is a CP2102N on the Korvo-1 and the
-   Function-CoreBoard-1. Some Function-CoreBoard-1 boards have a CH9102X.
+3. Connect the port that the column "Terminal" names first. "Native USB" is
+   the USB Serial/JTAG port of the chip: Linux has it as `ttyGS0`. On the
+   FeatherS31, push the USB button after power-up, for Serial/JTAG. On the
+   Korvo-1, use the UART Type-C port. The USB bridge is a CP2102N on the
+   Korvo-1 and the Function-CoreBoard-1. Some Function-CoreBoard-1 boards
+   have a CH9102X.
 4. Flash: `esptool --chip esp32s31 -p PORT -b 921600 write-flash 0x0 flash.bin`
-5. Write the disk image, for example with [Etcher](https://etcher.io/). All data on the
-   disk is lost. Korvo-1: write `*-korvo1-sdcard.img.xz` to a microSD card.
-   Function-CoreBoard-1: write `*-coreboard1-usb.img.xz` to a USB stick.
-   Put the disk into the board. The module alone needs no disk.
+5. Write the disk image, for example with [Etcher](https://etcher.io/). All
+   data on the disk is lost. The column "Root" names the image: `disk-sd` is
+   the file `*-disk-sd.img.xz`. Put the disk into the board. A build with the
+   root in the flash needs no disk.
 6. Open a terminal on the same port at 115200 baud. Push reset. When the
    console shows `=== ESP32-S31 Linux / Buildroot ===`, you are root.
 
@@ -82,6 +96,12 @@ on your computer. For your own builds, put the key into
 
 ## Features
 
+The table has the three tested boards. The Zero and the FeatherS31 are as
+`esp32s31`, with an RGB LED (GPIO60 and GPIO45). The WeAct board is as
+`korvo1` without the LCD, touch and the USB host, with the RGB LED on
+GPIO42. The Touch-LCD-4.3C is as `korvo1`, with a GT911 for touch and an RTC,
+but no RGB LED.
+
 | Feature | `esp32s31` | `coreboard1` | `korvo1` |
 | --- | --- | --- | --- |
 | Root | squashfs in the flash, with a writable UBIFS overlay | ext4 on the USB stick | ext4 on the microSD card |
@@ -89,7 +109,7 @@ on your computer. For your own builds, put the key into
 | Swap | zram (6 MiB) | zram, then 64 MiB on p3 of the stick | zram, then 64 MiB on p3 of the card |
 | RAM for Linux (MemTotal) | about 11.6 MiB | about 11.1 MiB | 10.4 MiB |
 | UART console (`ttyS0`), 9767 baud to 5 Mbaud with `stty` | yes | yes | yes |
-| Copy of the boot log and JTAG on the native USB port | yes | yes | no: the LCD uses the pins |
+| Console (`ttyGS0`) and JTAG on the native USB port | yes | yes | no: the LCD uses the pins |
 | LCD console, USB keyboard, tmux desktop, touch (GT1151) | no | no | yes |
 | Wi-Fi station (`wlan0`): WPA2 and WPA3 Personal | yes | yes | yes |
 | Wi-Fi Enterprise (PEAP, TTLS, TLS) | available, not tested | available, not tested | available, not tested |
@@ -243,10 +263,9 @@ scripts.
   Function-CoreBoard-1, bus 0 is ESP_I2C. For header J2, set
   `status = "okay"` for `&i2c1` in `esp32s31_coreboard1.dts` (SDA on pin
   13, SCL on pin 14) and add 4.7 kOhm pull-ups to 3V3. The module alone
-  has an example bus on GPIO47 and GPIO48 in `esp32s31.dts`, and needs
-  `CONFIG_I2C` in `linux-esp32s31.fragment`. Each change needs a new
-  kernel.
-- **LED** (Function-CoreBoard-1, Korvo-1).
+  has an example bus on GPIO47 and GPIO48 in `esp32s31.dts`. A change of
+  the device tree needs `make firmware`, but no new kernel.
+- **LED** (a board with a WS2812).
   `/usr/share/examples/led.sh R G B` (0 to 255) sets the WS2812: it
   writes `multi_intensity` and `brightness` of
   `/sys/class/leds/rgb:status`. On the Korvo-1,
@@ -279,7 +298,7 @@ scripts.
   pins, and on the disk boards also the LED. It has no password: open the
   port only on a network that you trust.
 - **Start at boot.** The board runs `autostart.sh` from p1 of the disk
-  (`/mnt/sd` on the Korvo-1, `/mnt/usb` on the Function-CoreBoard-1), or
+  (`/mnt/sd` on a card, `/mnt/usb` on a USB stick), or
   `/root/autostart.sh`. The output is in `/tmp/autostart.log`.
   `/usr/share/examples/autostart.sh` is a template.
   `scp file root@<address>:/mnt/sd/` puts a file on p1.
@@ -305,7 +324,8 @@ scripts.
 
 The build runs on a macOS or a Linux host. It needs:
 
-- GNU make (on macOS: `brew install make`).
+- GNU make and `dtc`, the device tree compiler (on macOS:
+  `brew install make dtc`).
 - ESP-IDF at `~/esp/esp-idf`, at the commit in `bootloader/esp-idf.version`,
   with the `riscv32-esp-elf` toolchain, the ESP-Hosted patches and the
   backports (`make bootloader` gives the command).
@@ -327,12 +347,14 @@ make flash   BOARD=korvo1 FLASH_PORT=/dev/cu.usbserial-XXXX
 make monitor BOARD=korvo1 SERIAL_PORT=/dev/cu.usbserial-XXXX
 ```
 
-- `BOARD` selects the build for each target: `esp32s31` (the default),
-  `coreboard1` or `korvo1`. The output goes to `build/<board>/`.
+- `BOARD` selects the build for each target: `make boards` lists them. The
+  default is `esp32s31-n16r16`. The output goes to `build/<build>/`.
+- The boards share four root file systems: `flash`, `sd`, `panel` and `usb`,
+  in `build/rootfs/`. `make rootfs` builds the one of `BOARD`, and
+  `make firmware` the loader, OpenSBI and the device tree of `BOARD`.
 - `make build` builds the loader and OpenSBI on the host, and the kernel,
   the rootfs and the disk images with Buildroot (on macOS in the container).
-  For `korvo1` and `coreboard1`, the disk image is
-  `build/<board>/buildroot/sdcard.img`.
+  The disk image is `build/rootfs/<rootfs>/buildroot/sdcard.img`.
 - `make monitor` resets the board, waits for the banner, then stays open as
   a terminal. Push `Ctrl-]` to exit. Set `RESET_PORT` if the RTS line of
   `SERIAL_PORT` cannot reset the board.
@@ -340,8 +362,8 @@ make monitor BOARD=korvo1 SERIAL_PORT=/dev/cu.usbserial-XXXX
   stick. `make sdpart` lays out a large disk. `make sdroot` writes only the
   root partition, for an update. These targets erase data and ask first.
   They need macOS: on Linux, write `sdcard.img` with `dd`.
-- `make rootfs-clean BOARD=...` removes the Buildroot output of a board, for
-  a build from the start.
+- `make rootfs-clean ROOTFS=...` removes the Buildroot output of a root file
+  system, for a build from the start.
 - `scripts/reset-monitor.py --port PORT --no-reset --success-pattern ""
   --cmd COMMAND` runs shell commands on the console and stops at the first
   command that fails.

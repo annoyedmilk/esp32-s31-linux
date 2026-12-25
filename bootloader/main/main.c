@@ -36,7 +36,10 @@
 #include "adapter.h"
 #include "interface.h"
 #include "shm_flash.h"
-#include "loader.h"
+#include "display.h"
+
+/* The ESP-Hosted firmware: app_main() of external/esp-hosted-linux. */
+void esp_hosted_main(void);
 
 #define PSRAM_BASE                  0x50000000U
 #define OPENSBI_LOAD_ADDR           0x50F00000U
@@ -46,9 +49,15 @@
 #define KERNEL_MAGIC2_OFFSET        0x38U
 #define KERNEL_MAGIC2               0x05435352U
 #define KERNEL_SIZE_MAGIC           0x455A4953U
-#define PSRAM_PMA_SIZE              0x01000000U
+#define PSRAM_PMA_SIZE              (CONFIG_S31_LINUX_PSRAM_MB * 0x100000U)
 #define PSRAM_UNCACHED_BASE         0xC0000000U
 #define LINUX_HART                  1U
+
+/* The device tree of the board, after OpenSBI in its partition. */
+#define DTB_PARTITION_OFFSET        OPENSBI_LOAD_SIZE
+#define DTB_LOAD_ADDR               0x50E70000U
+#define DTB_MAX_SIZE                0x00008000U
+#define DTB_MAGIC                   0xEDFE0DD0U  /* big-endian 0xd00dfeed */
 
 /* 256 KiB of PSRAM for the heap of the firmware (fw-heap in esp32s31.dtsi). */
 #define FW_PSRAM_HEAP_ADDR          0x50E80000U
@@ -236,13 +245,13 @@ static void IRAM_ATTR linux_hart_entry(void)
     PMA_ENTRY_SET_NAPOT(2, PSRAM_BASE, PSRAM_PMA_SIZE,
                         PMA_NAPOT | PMA_EN | PMA_R | PMA_W | PMA_X);
 
-    /* Hart ID in a0, no DTB in a1. */
+    /* Hart ID in a0, the device tree in a1. */
     __asm__ volatile (
         "li   a0, %0\n\t"
-        "li   a1, 0\n\t"
+        "li   a1, %2\n\t"
         "li   t0, %1\n\t"
         "jr   t0"
-        :: "i"(LINUX_HART), "i"(OPENSBI_LOAD_ADDR)
+        :: "i"(LINUX_HART), "i"(OPENSBI_LOAD_ADDR), "i"(DTB_LOAD_ADDR)
         : "a0", "a1", "t0");
 }
 
@@ -263,11 +272,11 @@ static const esp_partition_t *find_partition(const char *name)
     return part;
 }
 
-/* Copy the start of a partition to PSRAM. */
-static bool read_partition(const esp_partition_t *part, uint32_t addr,
-                           size_t size)
+/* Copy a part of a partition to PSRAM. */
+static bool read_partition(const esp_partition_t *part, size_t offset,
+                           uint32_t addr, size_t size)
 {
-    esp_err_t err = esp_partition_read(part, 0, (void *)addr, size);
+    esp_err_t err = esp_partition_read(part, offset, (void *)addr, size);
 
     if (err != ESP_OK) {
         ESP_LOGE(TAG, "reading %s partition failed: %s", part->label,
@@ -307,7 +316,7 @@ static bool load_kernel_partition(void)
         return false;
     }
 
-    if (!read_partition(part, KERNEL_LOAD_ADDR, image_size)) {
+    if (!read_partition(part, 0, KERNEL_LOAD_ADDR, image_size)) {
         return false;
     }
 
@@ -329,7 +338,7 @@ static bool load_kernel_partition(void)
            (const void *)(KERNEL_LOAD_ADDR + KERNEL_IMAGE_SIZE_OFFSET),
            sizeof(memory_size));
     if (memory_size < image_size ||
-        KERNEL_LOAD_ADDR + memory_size > FW_PSRAM_HEAP_ADDR) {
+        KERNEL_LOAD_ADDR + memory_size > DTB_LOAD_ADDR) {
         ESP_LOGE(TAG, "invalid kernel memory size 0x%08" PRIx32,
                  (uint32_t)memory_size);
         return false;
@@ -350,15 +359,15 @@ static bool load_opensbi_partition(void)
         return false;
     }
 
-    if (part->size < OPENSBI_LOAD_SIZE) {
+    if (part->size < DTB_PARTITION_OFFSET + DTB_MAX_SIZE) {
         ESP_LOGE(TAG, "opensbi partition size 0x%08" PRIx32
                       " is smaller than the loaded window 0x%08" PRIx32,
-                 part->size, (uint32_t)OPENSBI_LOAD_SIZE);
+                 part->size, (uint32_t)(DTB_PARTITION_OFFSET + DTB_MAX_SIZE));
         return false;
     }
 
     /* fw_jump has no size manifest: a fixed window, OpenSBI clears its BSS. */
-    if (!read_partition(part, OPENSBI_LOAD_ADDR, OPENSBI_LOAD_SIZE)) {
+    if (!read_partition(part, 0, OPENSBI_LOAD_ADDR, OPENSBI_LOAD_SIZE)) {
         return false;
     }
 
@@ -366,6 +375,14 @@ static bool load_opensbi_partition(void)
                   " psram=0x%08" PRIx32,
              part->address, (uint32_t)OPENSBI_LOAD_SIZE,
              (uint32_t)OPENSBI_LOAD_ADDR);
+
+    if (!read_partition(part, DTB_PARTITION_OFFSET, DTB_LOAD_ADDR, DTB_MAX_SIZE)) {
+        return false;
+    }
+    if (*(const volatile uint32_t *)DTB_LOAD_ADDR != DTB_MAGIC) {
+        ESP_LOGE(TAG, "no device tree after OpenSBI");
+        return false;
+    }
     return true;
 }
 
@@ -388,13 +405,22 @@ void app_main(void)
         ESP_LOGE(TAG, "PSRAM not initialized");
         restart_after_error();
     }
+    if (esp_psram_get_size() < PSRAM_PMA_SIZE) {
+        ESP_LOGE(TAG, "this image is for %d MB of PSRAM, the chip has %u MB",
+                 CONFIG_S31_LINUX_PSRAM_MB, (unsigned)(esp_psram_get_size() >> 20));
+        restart_after_error();
+    }
 
     if (!load_opensbi_partition() || !load_kernel_partition()) {
         restart_after_error();
     }
 
     add_psram_heap();
-    board_start_display();
+#if CONFIG_S31_LINUX_DISPLAY
+    if (!display_init()) {
+        ESP_LOGW(TAG, "continuing without display");
+    }
+#endif
 
     ESP_LOGI(TAG, "handoff: OpenSBI=0x%08" PRIx32 " kernel=0x%08" PRIx32,
              (uint32_t)OPENSBI_LOAD_ADDR, (uint32_t)KERNEL_LOAD_ADDR);

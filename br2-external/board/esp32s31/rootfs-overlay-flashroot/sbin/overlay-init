@@ -25,6 +25,9 @@ if ! ubiattach -p /dev/mtd1 > /dev/null 2>&1; then
 fi
 if [ ! -e /sys/class/ubi/ubi0_0 ]; then
 	ubimkvol /dev/ubi0 -N data -m > /dev/null || fail "cannot make the data volume"
+elif [ "$(cat /sys/class/ubi/ubi0/avail_eraseblocks)" -gt 0 ]; then
+	# The partition grew, but UBIFS keeps the size of its first boot.
+	echo "overlay-init: the data partition has unused space; to use it, save your files, then flash_erase /dev/mtd1 0 0 and reboot" > /dev/console
 fi
 umount /sys
 mount -t ubifs ubi0:data /mnt || fail "cannot mount the data volume"

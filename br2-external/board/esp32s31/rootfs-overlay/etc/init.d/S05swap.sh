@@ -2,10 +2,13 @@
 # SPDX-License-Identifier: MIT
 # Swap to LZ4-compressed RAM first, then to p3 of the disk when the MBR gives
 # it the swap type.  zram needs its size in sysfs, so fstab cannot start it.
-# The module alone has no disk and swaps to zram only.
+# A board with its root in the flash swaps to zram only.
 
 ZRAM=/sys/block/zram0
 ZRAM_SIZE=6M	# uncompressed
+# More RAM, more zram: 16 MB with 32 MB of PSRAM.
+read -r _ total _ < /proc/meminfo
+[ "$total" -lt 16384 ] || ZRAM_SIZE=16M
 . /etc/default/disk
 
 start_zram()

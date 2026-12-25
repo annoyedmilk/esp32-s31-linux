@@ -1,0 +1,11 @@
+# rootfs/usb.conf, for the ESP32-S31-Function-CoreBoard-1: root on a USB
+# stick (diskroot.fragment), and in the kernel Ethernet and no panel.
+#
+# Thread, the motd and the examples of the disk boards, then Ethernet.
+BR2_ROOTFS_OVERLAY="$(BR2_EXTERNAL_ESP32S31_PATH)/board/esp32s31/rootfs-overlay $(BR2_EXTERNAL_ESP32S31_PATH)/board/esp32s31/rootfs-overlay-diskroot $(BR2_EXTERNAL_ESP32S31_PATH)/board/esp32s31/rootfs-overlay-usb $(BR2_EXTERNAL_ESP32S31_PATH)/../local-overlay"
+BR2_LINUX_KERNEL_CONFIG_FRAGMENT_FILES="$(BR2_EXTERNAL_ESP32S31_PATH)/board/esp32s31/linux-headless.fragment $(BR2_EXTERNAL_ESP32S31_PATH)/board/esp32s31/linux-usb.fragment"
+# A login on the native USB.
+BR2_ROOTFS_POST_SCRIPT_ARGS="ttyGS0"
+# ethtool sets the ring size of stmmac before eth0 goes up (S41ethernet.sh).
+BR2_PACKAGE_ETHTOOL=y
+# BR2_PACKAGE_ETHTOOL_PRETTY_PRINT is not set

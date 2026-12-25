@@ -1,4 +1,6 @@
-# Build the flash images and the disk images, and publish them.
+# Build the root file systems, then the firmware of each board, and publish
+# them.  boards/*.conf, memory/*.conf and rootfs/*.conf give the lists
+# (scripts/matrix.sh).
 #
 # A push of a tag v* makes a GitHub release with the files.  A manual run
 # (Actions > release > Run workflow) builds the same files and keeps them as
@@ -19,13 +21,17 @@ jobs:
   notes:
     runs-on: ubuntu-24.04
     outputs:
-      boards: ${{ steps.boards.outputs.boards }}
+      builds: ${{ steps.matrix.outputs.builds }}
+      rootfs: ${{ steps.matrix.outputs.rootfs }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - name: List the boards
-        id: boards
-        run: echo "boards=$(basename -s .conf boards/*.conf | jq -Rnc '[inputs]')" >> "$GITHUB_OUTPUT"
+      - name: List the builds and the root file systems
+        id: matrix
+        run: |
+          scripts/matrix.sh check
+          echo "builds=$(scripts/matrix.sh builds)" >> "$GITHUB_OUTPUT"
+          echo "rootfs=$(scripts/matrix.sh rootfs)" >> "$GITHUB_OUTPUT"
 
       - name: Write the release text
         run: |
@@ -38,12 +44,13 @@ jobs:
           name: notes
           path: notes.md
 
-  build:
+  # The kernel and the userspace, which the boards share.
+  rootfs:
     needs: notes
     runs-on: ubuntu-24.04
     strategy:
       matrix:
-        board: ${{ fromJSON(needs.notes.outputs.boards) }}
+        rootfs: ${{ fromJSON(needs.notes.outputs.rootfs) }}
     # Buildroot builds a toolchain, the kernel and the userspace: approximately
     # 2 to 3 hours on a hosted runner.  The limit for a job is 6 hours.
     timeout-minutes: 350
@@ -60,18 +67,77 @@ jobs:
           submodules: recursive
 
       - name: Read the version of the images
-        # git describe ignores a lightweight tag: then the images get a hash.
-        run: |
-          v=$(make -s version)
-          [ "$GITHUB_REF_TYPE" != tag ] || [ "$v" = "$GITHUB_REF_NAME" ] ||
-            { echo "version $v is not the tag $GITHUB_REF_NAME: use git tag -a" >&2; exit 1; }
-          echo "ESP32S31_VERSION=$v" >> "$GITHUB_ENV"
+        run: scripts/ci-version.sh
 
-      - name: Read the versions for the caches
+      - name: Read the version of Buildroot for the cache
         id: versions
+        run: echo "buildroot=$(git rev-parse HEAD:external/buildroot)" >> "$GITHUB_OUTPUT"
+
+      - name: Install the host packages
+        run: scripts/ci-setup.sh packages
+
+      - name: Cache the Buildroot downloads
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: build/br/dl
+          key: br-dl-${{ matrix.rootfs }}-${{ steps.versions.outputs.buildroot }}-${{ hashFiles('br2-external/board/esp32s31/defconfig/*', 'br2-external/package/*/*.hash', 'br2-external/patches/linux/linux.hash') }}
+          restore-keys: br-dl-${{ matrix.rootfs }}-
+
+      - name: Build
+        run: make rootfs ROOTFS=${{ matrix.rootfs }}
+
+      # Image, linux.size, rootfs.squashfs and the headers of the device trees.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: rootfs-${{ matrix.rootfs }}
+          path: |
+            build/rootfs/${{ matrix.rootfs }}
+            !build/rootfs/${{ matrix.rootfs }}/buildroot
+
+      - name: Package the disk image
+        if: hashFiles(format('build/rootfs/{0}/buildroot/sdcard.img', matrix.rootfs)) != ''
         run: |
+          scripts/package-release.sh disk "$ESP32S31_VERSION" ${{ matrix.rootfs }}
+          rm build/release/SHA256SUMS
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: hashFiles('build/release/*') != ''
+        with:
+          name: esp32s31-linux-disk-${{ matrix.rootfs }}
+          path: build/release/*
+
+      - name: Collect the licences and the sources
+        run: scripts/package-legal.sh rootfs ${{ matrix.rootfs }}
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: legal-rootfs-${{ matrix.rootfs }}
+          path: build/legal/
+
+  # The loader, OpenSBI and the device tree of each board.
+  firmware:
+    needs: [notes, rootfs]
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        build: ${{ fromJSON(needs.notes.outputs.builds) }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          submodules: recursive
+
+      - name: Read the version of the images
+        run: scripts/ci-version.sh
+
+      - name: Read the settings of the build
+        id: settings
+        run: |
+          settings=$(scripts/matrix.sh env ${{ matrix.build }})
+          eval "$settings"
+          echo "rootfs=$ROOTFS" >> "$GITHUB_OUTPUT"
           echo "idf=$(cat bootloader/esp-idf.version)" >> "$GITHUB_OUTPUT"
-          echo "buildroot=$(git rev-parse HEAD:external/buildroot)" >> "$GITHUB_OUTPUT"
 
       - name: Cache ESP-IDF and its tools
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -79,42 +145,40 @@ jobs:
           path: |
             ~/esp/esp-idf
             ~/.espressif
-          key: esp-idf-${{ steps.versions.outputs.idf }}
+          key: esp-idf-${{ steps.settings.outputs.idf }}
 
       - name: Install the host packages and ESP-IDF
         run: scripts/ci-setup.sh
 
-      - name: Cache the Buildroot downloads
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          path: build/br/dl
-          key: br-dl-${{ matrix.board }}-${{ steps.versions.outputs.buildroot }}-${{ hashFiles('br2-external/board/esp32s31/defconfig/*', 'br2-external/package/*/*.hash', 'br2-external/patches/linux/linux.hash') }}
-          restore-keys: br-dl-${{ matrix.board }}-
+          name: rootfs-${{ steps.settings.outputs.rootfs }}
+          path: build/rootfs/${{ steps.settings.outputs.rootfs }}
 
       - name: Build
-        run: make build BOARD=${{ matrix.board }}
+        run: make firmware BOARD=${{ matrix.build }}
 
       - name: Package
         run: |
           python=$(ls -d ~/.espressif/python_env/*/bin/python | tail -1)
-          ESPTOOL="$python -m esptool" scripts/package-release.sh "$ESP32S31_VERSION" ${{ matrix.board }}
+          ESPTOOL="$python -m esptool" scripts/package-release.sh flash "$ESP32S31_VERSION" ${{ matrix.build }}
           rm build/release/SHA256SUMS
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: esp32s31-linux-${{ matrix.board }}
+          name: esp32s31-linux-${{ matrix.build }}
           path: build/release/*
 
-      - name: Collect the licences and the sources
-        run: scripts/package-legal.sh collect ${{ matrix.board }}
+      - name: Collect the licences
+        run: scripts/package-legal.sh loader ${{ matrix.build }}
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: legal-${{ matrix.board }}
+          name: legal-firmware-${{ matrix.build }}
           path: build/legal/
 
   publish:
-    needs: [notes, build]
+    needs: [notes, rootfs, firmware]
     runs-on: ubuntu-24.04
     permissions:
       contents: write

@@ -1,23 +1,23 @@
 #!/bin/sh
 # SPDX-License-Identifier: MIT
-# Print the flash regions of a built board, one "OFFSET FILE" in each line,
+# Print the flash regions of a build, one "OFFSET FILE" in each line,
 # after a check that each file is there and fits its partition.  "make
 # flash" and scripts/package-release.sh write these regions.  The loader
-# reads the same partition table (bootloader/sdkconfig.defaults.BOARD).
+# reads the same partition table (scripts/matrix.sh).
 #
-#   scripts/flash-args.sh BOARD
+#   scripts/flash-args.sh BUILD
 set -eu
 
 cd "$(dirname "$0")/.."
-board=${1:?usage: $0 BOARD}
-build=build/$board
-# shellcheck source=boards/korvo1.conf
-. "boards/$board.conf"
+settings=$(scripts/matrix.sh env "${1:?usage: $0 BUILD}")
+eval "$settings"
+build=build/$BUILD
+shared=build/rootfs/$ROOTFS
 
 # NAME FIELD of the partition table: field 4 is the offset, field 5 the size.
 part() {
 	awk -F'[ ,]+' -v n="$1" -v f="$2" '$1 == n { print $f }' \
-		"bootloader/partitions-${ROOT}root.csv"
+		"bootloader/$PARTITIONS"
 }
 
 # OFFSET FILE MAX: print the region; stop when FILE has more than MAX bytes.
@@ -34,15 +34,18 @@ test -f "$build/bootloader/flash_args" ||
 	{ echo "missing $build/bootloader/flash_args: build first" >&2; exit 1; }
 sed -n "s,^\(0x[0-9a-fA-F]*\) ,\1 $build/bootloader/,p" "$build/bootloader/flash_args"
 
-region "$(part opensbi 4)" "$build/opensbi.bin" "$(part opensbi 5)"
+# The loader copies 192 KiB of OpenSBI, then the device tree (main.c).
+opensbi=$(part opensbi 4)
+region "$opensbi" "$build/opensbi.bin" 0x30000
+region "$(printf '0x%x' $((opensbi + 0x30000)))" "$build/board.dtb" 0x8000
 # linux.size is the last flash sector of the linux partition, with the size
 # manifest in its last 12 bytes (mklinuxsize.py).
 linux=$(part linux 4)
 size=$(part linux 5)
-region "$linux" "$build/Image" "$size - 4096"
-region "$(printf '0x%x' $((linux + size - 4096)))" "$build/linux.size" 4096
+region "$linux" "$shared/Image" "$size - 4096"
+region "$(printf '0x%x' $((linux + size - 4096)))" "$shared/linux.size" 4096
 # The squashfs root in the flash: not on a board with its root on a disk.
 root=$(part rootfs 4)
 if [ -n "$root" ]; then
-	region "$root" "$build/rootfs.squashfs" "$(part rootfs 5)"
+	region "$root" "$shared/rootfs.squashfs" "$(part rootfs 5)"
 fi

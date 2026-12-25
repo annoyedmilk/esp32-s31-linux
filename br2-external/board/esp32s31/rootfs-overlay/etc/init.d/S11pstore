@@ -4,7 +4,7 @@
 # and its console into a PSRAM area (pstore), which a software reset keeps:
 # the panic reboot, the soft watchdog and reboot.  The reset button and a
 # power cycle clear it.  After a panic or a reboot of the soft watchdog,
-# copy the records to p1 of the disk, or to /root on the module alone; then
+# copy the records to p1 of the disk, or to /root without a disk; then
 # remove them.
 
 PSTORE=/sys/fs/pstore

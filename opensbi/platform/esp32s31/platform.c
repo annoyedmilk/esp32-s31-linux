@@ -66,7 +66,7 @@
 #define ESP32S31_PMA_RWX		0xc000001dUL
 #define ESP32S31_PMA_RW_UNCACHED	0xc8000019UL
 #define ESP32S31_PSRAM_BASE		0x50000000UL
-#define ESP32S31_PSRAM_SIZE		0x01000000UL
+#define ESP32S31_PSRAM_SIZE		(ESP32S31_PSRAM_MB * 0x100000UL)
 
 static inline void reg_write(unsigned long addr, unsigned long val)
 {

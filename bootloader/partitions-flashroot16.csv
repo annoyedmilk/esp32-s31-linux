@@ -1,0 +1,13 @@
+# 16 MB of flash with the root in it.  Linux gets "rootfs" (squashfs) and
+# "data" (UBIFS) as an MTD device (shm_flash.c).  They must be adjacent and
+# aligned to the 64 KiB erase block of Linux.  flashroot.dtsi has the same
+# layout.  "opensbi" has 192 KiB of OpenSBI, then the device tree of the
+# board.  The app must be 64 KiB aligned.
+# Name,   Type, SubType, Offset,   Size,      Flags
+nvs,      data, nvs,     0x9000,   0x6000,
+phy_init, data, phy,     0xF000,   0x1000,
+opensbi,  data, 0x40,    0x10000,  0x40000,
+factory,  app,  factory, 0x50000,  0x1C0000,
+linux,    data, 0x40,    0x210000, 0x400000,
+rootfs,   data, 0x40,    0x610000, 0x800000,
+data,     data, 0x40,    0xE10000, 0x1F0000,

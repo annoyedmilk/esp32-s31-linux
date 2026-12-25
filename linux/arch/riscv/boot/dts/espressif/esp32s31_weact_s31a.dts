@@ -1,0 +1,25 @@
+// SPDX-License-Identifier: GPL-2.0+
+/*
+ * WeAct Studio ESP32-S31-A: a microSD slot, a WS2812 RGB LED on GPIO42, the
+ * KEY button on GPIO43 and two Type-C ports: USB@FS is the native USB with
+ * the console.  USB@HS cannot supply 5 V, so the USB host stays off.
+ */
+/dts-v1/;
+#define RGB_LED_GPIO 42
+#include "esp32s31.dtsi"
+
+/ {
+	model = "WeAct Studio ESP32-S31-A";
+	compatible = "weact,esp32-s31-a", "esp,esp32s31";
+};
+
+&pinctrl {
+	/* The card, the SoC list and the LED.  gpiomon can read the button. */
+	gpio-reserved-ranges = <20 15>, <41 2>, <58 2>;
+};
+
+/* The card-detect contact of the slot is on GND. */
+&sdmmc0 {
+	non-removable;
+	status = "okay";
+};

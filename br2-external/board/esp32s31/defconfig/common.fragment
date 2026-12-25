@@ -1,7 +1,7 @@
-# The common base of the three builds: toolchain, kernel, system, and the
-# userspace that all three have.  scripts/mkdefconfigs.sh merges it with the
-# root fragment and the fragment of each board into
-# br2-external/configs/<board>_defconfig at each build.
+# The common base: toolchain, kernel, system, and the userspace that all
+# root file systems have.  scripts/mkdefconfigs.sh merges it with the root
+# fragment and the fragment of each file of rootfs/ into
+# br2-external/configs/<rootfs>_defconfig at each build.
 #
 # RV32 IMAC with Zba, Zbb and Zbs, Sv32, soft-float ilp32.  The hart has F
 # but no D, and Linux supports an FPU only with D.
@@ -25,7 +25,7 @@ BR2_LINUX_KERNEL_CUSTOM_VERSION_VALUE="7.3.10"
 BR2_LINUX_KERNEL_PATCH="$(BR2_EXTERNAL_ESP32S31_PATH)/../linux/patches"
 BR2_LINUX_KERNEL_USE_CUSTOM_CONFIG=y
 BR2_LINUX_KERNEL_CUSTOM_CONFIG_FILE="$(BR2_EXTERNAL_ESP32S31_PATH)/board/esp32s31/linux.config"
-# CONFIG_BUILTIN_DTB, so the loader copies only one file.
+# scripts/build-dtb.sh makes the device tree of each build.
 BR2_LINUX_KERNEL_IMAGE=y
 # The headers come from the same kernel (the default).  Set their series: the
 # default is "really old", which tells all packages that the headers are 2.6.

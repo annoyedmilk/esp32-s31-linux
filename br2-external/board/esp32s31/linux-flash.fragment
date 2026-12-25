@@ -1,0 +1,44 @@
+# The root in the flash (rootfs/flash.conf): the modules alone and the small
+# boards.  The root is the squashfs partition of the flash window, and
+# overlay-init puts the data partition over it.
+
+# No USB host and no disk.  zram stays.  No GMAC to take a MAC address from
+# the eFuse (MTD selects NVMEM).
+# CONFIG_NVMEM_ESP32S31_EFUSE is not set
+# CONFIG_MMC is not set
+# CONFIG_USB_SUPPORT is not set
+# CONFIG_PHY_ESP32S31_USB is not set
+# CONFIG_SCSI is not set
+# CONFIG_EXT4_FS is not set
+# CONFIG_VFAT_FS is not set
+# CONFIG_EXFAT_FS is not set
+# No ot-daemon: it needs C++, and the RAM is for the root in the flash.
+# CONFIG_TUN is not set
+
+# The flash window of the firmware: a read-only squashfs root, and UBIFS on
+# the data partition as the writable overlay over it.  jffs2 cannot be the
+# upper layer: it has no RENAME_WHITEOUT, so overlayfs cannot make a
+# directory where a lower one was deleted.
+CONFIG_MTD=y
+CONFIG_MTD_BLOCK=y
+CONFIG_MTD_UBI=y
+CONFIG_SQUASHFS=y
+# The root is squashfs with zstd.
+CONFIG_SQUASHFS_ZSTD=y
+# Each entry of the fragment cache is a 32 KiB block: 1 entry, not 3.  The
+# size has a prompt only with SQUASHFS_EMBEDDED.
+CONFIG_SQUASHFS_EMBEDDED=y
+CONFIG_SQUASHFS_FRAGMENT_CACHE_SIZE=1
+# CONFIG_SQUASHFS_ZLIB is not set
+CONFIG_UBIFS_FS=y
+# Each compressor keeps a workspace for all time.  LZO is the default.
+CONFIG_UBIFS_FS_ADVANCED_COMPR=y
+# CONFIG_UBIFS_FS_ZLIB is not set
+# CONFIG_UBIFS_FS_ZSTD is not set
+CONFIG_OVERLAY_FS=y
+
+# The FeatherS31[D]: the blue LED and the MAX17048 fuel gauge.
+CONFIG_LEDS_GPIO=y
+CONFIG_IIO=y
+CONFIG_POWER_SUPPLY=y
+CONFIG_BATTERY_MAX17040=y

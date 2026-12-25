@@ -1,5 +1,0 @@
-# The ESP32-S31-WROOM-3-N16R16V module alone, with UART0 only.  The Makefile
-# adds this file to sdkconfig.defaults for BOARD=esp32s31.
-CONFIG_PARTITION_TABLE_CUSTOM_FILENAME="partitions-flashroot.csv"
-# No display uses GPIO33/34, so the native USB Serial/JTAG stays the second
-# console (the default) and JTAG.

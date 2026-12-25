@@ -1,8 +1,9 @@
 SHELL := /bin/bash
 
-# The board: one of boards/*.conf.  esp32s31 is the module alone.  See help.
-BOARD ?= esp32s31
-BOARDS := $(basename $(notdir $(wildcard boards/*.conf)))
+# The build: a board of boards/*.conf, with its memory size if it has more
+# than one.  esp32s31 is the module alone.  See help and make boards.
+BOARD ?= esp32s31-n16r16
+BOARDS := $(shell scripts/matrix.sh list)
 ifeq ($(filter $(BOARD),$(BOARDS)),)
 $(error BOARD must be one of $(BOARDS), not "$(BOARD)")
 endif
@@ -13,7 +14,14 @@ ESP32S31_VERSION ?= $(shell git describe --always --dirty)
 ESP32S31_VERSION := $(ESP32S31_VERSION)
 export ESP32S31_VERSION
 
+# A setting of the build, from the conf files.
+setting = $(shell eval "$$(scripts/matrix.sh env $(BOARD))"; echo "$$$(1)")
+# The root file system, which the boards share: one of rootfs/*.conf.
+ROOTFS ?= $(call setting,ROOTFS)
+ROOTFS := $(ROOTFS)
+
 BUILD_DIR := build/$(BOARD)
+ROOTFS_DIR := build/rootfs/$(ROOTFS)
 LOG_DIR := logs
 HOST_OS := $(shell uname -s)
 
@@ -42,13 +50,8 @@ OPENSBI_DIR := external/opensbi
 OPENSBI_SRC := $(BUILD_DIR)/opensbi-src
 OPENSBI_OUT := $(CURDIR)/$(BUILD_DIR)/opensbi
 OPENSBI_PATCHES := $(sort $(wildcard opensbi/patches/*.patch))
-# The loader config of the board: the common defaults, then the board.
-SDKCONFIG_DEFAULTS := sdkconfig.defaults;sdkconfig.defaults.$(BOARD)
-# The LCD DMA bypasses the cache: an uncached frame buffer when the LCD is on.
-FB_UNCACHED := $(shell grep -q '^CONFIG_ESP_CONSOLE_SECONDARY_NONE=y' \
-	bootloader/sdkconfig.defaults.$(BOARD) && echo 1 || echo 0)
-# The LCD uses the USB Serial/JTAG pins: the USB console only without the LCD.
-USB_CONSOLE := $(if $(filter 1,$(FB_UNCACHED)),0,1)
+# The loader config: the common defaults, then the settings of the build.
+SDKCONFIG_DEFAULTS := $(CURDIR)/$(BUILD_DIR)/sdkconfig.defaults
 
 # Buildroot runs on Linux: on macOS in a container, with its output in a
 # volume (virtiofs is slow).  scripts/buildroot.sh has the steps.
@@ -57,17 +60,17 @@ BR_VOLUME ?= esp32s31-br
 BR_VOLUME_SIZE ?= 60G
 # With 8G on an 8 GB Mac, macOS swapped during a build.
 BR_MEMORY ?= 6G
-# The disk images of the board, copied from the Buildroot output.
-BR_OUT := $(BUILD_DIR)/buildroot
+# The disk images, copied from the Buildroot output.
+BR_OUT := $(ROOTFS_DIR)/buildroot
 # GCC needs approximately 1 GB for each job: with more jobs, OOM killed cc1plus.
 BR_JOBS ?= 5
-export BOARD BR_JOBS
+export ROOTFS BR_JOBS
 ifeq ($(HOST_OS),Darwin)
 CONTAINER ?= $(shell command -v container 2>/dev/null)
 # $(1): more options of "container run", for a terminal.
 BUILDROOT = "$(CONTAINER)" run --rm $(1) --cpus $(JOBS) --memory $(BR_MEMORY) \
 	--uid $(shell id -u) --gid $(shell id -g) -e HOME=/br/home -e BR=/br \
-	-e BOARD=$(BOARD) -e BR_JOBS=$(BR_JOBS) \
+	-e ROOTFS=$(ROOTFS) -e BR_JOBS=$(BR_JOBS) \
 	-e ESP32S31_VERSION=$(ESP32S31_VERSION) \
 	-v $(BR_VOLUME):/br -v "$(CURDIR)":/work "$(BR_IMAGE)" \
 	/work/scripts/buildroot.sh
@@ -89,7 +92,8 @@ OPENOCD_CFG ?= openocd/esp32s31-linux.cfg
 
 .DEFAULT_GOAL := help
 
-.PHONY: help version check lint patch-check ports build bootloader opensbi \
+.PHONY: help version boards check lint patch-check ports build firmware \
+	bootloader opensbi dtb \
 	kernel defconfigs kernel-check kernel-compile kernel-clean \
 	kernel-vmlinux kernel-menuconfig kernel-saveconfig container-image \
 	br-volume rootfs rootfs-clean rootfs-menuconfig sdcard sdpart sdwrite \
@@ -105,10 +109,14 @@ help:
 version: ## print the version of the images
 	@echo $(ESP32S31_VERSION)
 
+boards: ## list the builds, for BOARD
+	@scripts/matrix.sh list
+
 check: ## verify the host tools and the submodules
 	@test -n "$(PYTHON)" -a -x "$(PYTHON)" || { echo 'missing ESP-IDF Python environment'; exit 1; }
 	@test -n "$(ESP_RISCV_BIN)" -a -x "$(CROSS_COMPILE)gcc" || { echo 'missing Espressif RISC-V toolchain'; exit 1; }
 	@test -n "$(GMAKE)" -a -x "$(GMAKE)" || { echo 'missing GNU make'; exit 1; }
+	@command -v dtc >/dev/null || { echo 'missing dtc, the device tree compiler'; exit 1; }
 	@test -f "$(IDF_PATH)/export.sh" || { echo 'missing ESP-IDF at $(IDF_PATH)'; exit 1; }
 ifeq ($(HOST_OS),Darwin)
 	@test -n "$(CONTAINER)" -a -x "$(CONTAINER)" || { echo 'missing the container CLI (Buildroot cannot build on macOS)'; exit 1; }
@@ -127,7 +135,10 @@ ports: ## list the connected serial devices
 	@"$(PYTHON)" -m serial.tools.list_ports -v
 
 # flash-args.sh checks that each image fits its partition.
-build: bootloader opensbi rootfs ## build the loader, OpenSBI, Linux and the rootfs
+build: rootfs firmware ## build all: the rootfs, then the firmware of BOARD
+
+# The parts that differ between the boards of a rootfs: minutes, not hours.
+firmware: bootloader opensbi dtb ## the loader, OpenSBI and the device tree
 	@scripts/flash-args.sh $(BOARD) >/dev/null
 
 flash: build ## build and flash the complete image (FLASH_PORT)
@@ -137,7 +148,7 @@ flash: build ## build and flash the complete image (FLASH_PORT)
 		$(ESPTOOL) --chip esp32s31 -p "$(FLASH_PORT)" -b 921600 \
 		--before default-reset --after hard-reset write-flash $$args
 
-monitor: ## open the Linux UART terminal (SERIAL_PORT)
+monitor: ## open the Linux terminal (SERIAL_PORT: the UART or the native USB)
 	@test -n "$(SERIAL_PORT)" || { echo 'set SERIAL_PORT=/dev/cu.<external-uart>'; exit 1; }
 	@"$(PYTHON)" scripts/reset-monitor.py --port "$(SERIAL_PORT)" --baud "$(BAUD)" \
 		$(if $(RESET_PORT),--reset-port "$(RESET_PORT)",) --log-dir "$(LOG_DIR)" \
@@ -164,13 +175,12 @@ clean: ## remove the build output of BOARD, but not that of Buildroot
 ##
 # idf.py ignores a changed sdkconfig.defaults.  Here the defaults have priority.
 bootloader: ## the ESP-IDF loader application
-	@for f in bootloader/sdkconfig.defaults bootloader/sdkconfig.defaults.$(BOARD); do \
-		if test -f $(BUILD_DIR)/sdkconfig && test $$f -nt $(BUILD_DIR)/sdkconfig; then \
-			echo "$$f changed; regenerating $(BUILD_DIR)/sdkconfig"; \
-			rm -f $(BUILD_DIR)/sdkconfig; \
-		fi; \
-	done
 	@mkdir -p "$(BUILD_DIR)"
+	@{ cat bootloader/sdkconfig.defaults && scripts/matrix.sh sdkconfig $(BOARD); } \
+		> "$(SDKCONFIG_DEFAULTS).new"
+	@cmp -s "$(SDKCONFIG_DEFAULTS).new" "$(SDKCONFIG_DEFAULTS)" || { \
+		rm -f "$(BUILD_DIR)/sdkconfig"; \
+		mv "$(SDKCONFIG_DEFAULTS).new" "$(SDKCONFIG_DEFAULTS)"; }
 	@IDF_PATH="$(IDF_PATH)" scripts/patch-esp-idf.sh --check 2>/dev/null || { \
 		echo 'apply the ESP-Hosted patches and the backports to ESP-IDF first:'; \
 		echo '  IDF_PATH=$(IDF_PATH) scripts/patch-esp-idf.sh'; exit 1; }
@@ -202,15 +212,21 @@ opensbi: ## the patched OpenSBI fw_jump
 	@$(GMAKE) -C "$(OPENSBI_SRC)" \
 		PLATFORM_DIR="$(CURDIR)/opensbi/platform" PLATFORM=esp32s31 \
 		O="$(OPENSBI_OUT)" CROSS_COMPILE="$(CROSS_COMPILE)" \
-		ESP32S31_FB_UNCACHED=$(FB_UNCACHED) \
-		ESP32S31_USB_SERIAL_JTAG_CONSOLE=$(USB_CONSOLE)
+		ESP32S31_PSRAM_MB=$(call setting,PSRAM_MB) \
+		ESP32S31_FB_UNCACHED=$(call setting,LCD) \
+		ESP32S31_USB_SERIAL_JTAG_CONSOLE=$(call setting,USB_CONSOLE)
 	@cp "$(OPENSBI_OUT)/platform/esp32s31/firmware/fw_jump.elf" "$(BUILD_DIR)/opensbi.elf"
 	@cp "$(OPENSBI_OUT)/platform/esp32s31/firmware/fw_jump.bin" "$(BUILD_DIR)/opensbi.bin"
+
+# After "make rootfs", which copies the headers.
+dtb: ## the device tree of BOARD
+	@test -d "$(ROOTFS_DIR)/include" || { echo "run make rootfs ROOTFS=$(ROOTFS) first"; exit 1; }
+	@scripts/build-dtb.sh $(BOARD) "$(ROOTFS_DIR)/include" "$(BUILD_DIR)/board.dtb"
 
 rootfs: br-volume ## Buildroot: the kernel, the userspace and the images
 	@$(BUILDROOT) rootfs
 
-rootfs-clean: br-volume ## remove the Buildroot output of BOARD
+rootfs-clean: br-volume ## remove the Buildroot output of ROOTFS
 	@$(BUILDROOT) clean
 
 ##
@@ -224,7 +240,7 @@ kernel-check: br-volume ## dry-run the patch series on a pristine tree
 
 # Finds a break in the drivers, for a new kernel or a new ESP-Hosted.
 ifneq ($(HOST_OS),Darwin)
-kernel-compile: ## compile the kernel of BOARD with riscv64-linux-gnu-gcc (Linux only)
+kernel-compile: ## compile the kernel of ROOTFS and its device trees (Linux only)
 	@$(BUILDROOT) kernel-compile
 endif
 
@@ -237,12 +253,12 @@ kernel-clean: br-volume ## extract the kernel again
 
 kernel-vmlinux: br-volume ## fetch vmlinux from the Buildroot output for GDB
 	@$(BUILDROOT) vmlinux
-	@ls -l "$(BUILD_DIR)/vmlinux"
+	@ls -l "$(ROOTFS_DIR)/vmlinux"
 
 kernel-menuconfig: br-volume ## configure the kernel
 	@$(call BUILDROOT,-i -t) linux-menuconfig
 
-kernel-saveconfig: br-volume ## write linux.config back (BOARD=korvo1)
+kernel-saveconfig: br-volume ## write linux.config back (ROOTFS=panel)
 	@$(BUILDROOT) linux-update-defconfig
 	@git diff --stat -- br2-external/board/esp32s31/linux.config
 
@@ -267,7 +283,7 @@ endif
 rootfs-menuconfig: br-volume ## explore the Buildroot configuration
 	@$(call BUILDROOT,-i -t) menuconfig
 
-# Buildroot finds a board as <board>_defconfig there.  git ignores the files.
+# Buildroot finds a root file system as <rootfs>_defconfig there.  git ignores the files.
 defconfigs: br-volume ## write br2-external/configs from the fragments
 	@$(BUILDROOT) defconfigs
 
@@ -292,11 +308,11 @@ sdroot: ## rewrite only the root partition of SD_DISK=/dev/diskN
 ##
 ## FLASH_PORT is the esptool target: the native USB Serial/JTAG
 ## (/dev/cu.usbmodem*) or the CP2102N UART bridge (/dev/cu.usbserial-*).
-## SERIAL_PORT is the external UART carrying the Linux console.
+## SERIAL_PORT is the port with the Linux console: the UART or the native USB.
 ## RESET_PORT is a second port.  Its RTS pulse resets the board when
 ## SERIAL_PORT cannot.  BAUD and BOOT_TIMEOUT set the monitor.
 ##
-## BOARD selects the board, for each target: esp32s31 (the default),
-## coreboard1 or korvo1.  The output of a board goes to build/BOARD.
-## On esp32s31 the rootfs is in the flash.  On korvo1 it is on the SD
-## card, on coreboard1 on a USB stick.
+## BOARD selects the build, for each target: see make boards.  The default is
+## esp32s31-n16r16.  The output goes to build/BOARD.  The boards share four
+## root file systems (ROOTFS, from the board): flash, sd (microSD card),
+## panel (microSD card, LCD) and usb (USB stick), in build/rootfs/ROOTFS.

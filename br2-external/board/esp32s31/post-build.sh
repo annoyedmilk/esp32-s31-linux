@@ -2,8 +2,9 @@
 # SPDX-License-Identifier: MIT
 set -eu
 
-# The version (make version) and the board of the image in os-release; ID
-# stays buildroot for fastfetch.  An image without a version is an error.
+# The version (make version) and the root file system of the image in
+# os-release; ID stays buildroot for fastfetch.  An image without a version
+# is an error.
 version=${ESP32S31_VERSION:?post-build.sh: ESP32S31_VERSION is empty}
 board=$(sed -n 's,^BR2_DEFCONFIG=".*/\(.*\)_defconfig"$,\1,p' "$BR2_CONFIG")
 sed -i -e '/^PRETTY_NAME=/d' -e '/^IMAGE_ID=/d' -e '/^IMAGE_VERSION=/d' \
@@ -65,11 +66,15 @@ if [ -x "$1/sbin/overlay-init" ]; then
 	rm -f "$1/usr/bin/luac"
 fi
 
-# A login on each VT in the arguments.  getty, not a shell: Ctrl-C needs a
-# controlling terminal, and cttyhack opens the serial port instead.
+# A login on each tty in the arguments: a VT, or the native USB (ttyGS0).
+# getty, not a shell: Ctrl-C needs a controlling terminal, and cttyhack opens
+# the serial port instead.
 inittab=$1/etc/inittab
 shift
 for vt in "$@"; do
-	line="$vt::respawn:/sbin/getty -n -l /sbin/serial-autologin $vt 38400 linux"
+	case $vt in
+	ttyGS*) line="$vt::respawn:/sbin/getty -L -n -l /sbin/serial-autologin $vt 115200" ;;
+	*) line="$vt::respawn:/sbin/getty -n -l /sbin/serial-autologin $vt 38400 linux" ;;
+	esac
 	grep -qF "$line" "$inittab" || printf '%s\n' "$line" >>"$inittab"
 done

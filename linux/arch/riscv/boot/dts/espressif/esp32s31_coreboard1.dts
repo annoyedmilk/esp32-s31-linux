@@ -7,8 +7,8 @@
  * Author: Roan Brand <brandroan@gmail.com>
  */
 /dts-v1/;
+#define RGB_LED_GPIO 60
 #include "esp32s31.dtsi"
-#include <dt-bindings/gpio/gpio.h>
 
 / {
 	model = "Espressif ESP32-S31-Function-CoreBoard-1";
@@ -16,10 +16,6 @@
 
 	aliases {
 		ethernet0 = &emac;
-	};
-
-	chosen {
-		stdout-path = "serial0:115200n8";
 	};
 };
 
@@ -61,12 +57,6 @@
 				 <ESP32S31_IOMUX_IN(18, 2, ESP32S31_SIG_GMAC_RXD1)>,
 				 <ESP32S31_IOMUX_IN(19, 2, ESP32S31_SIG_GMAC_RXD0)>;
 			bias-disable;
-		};
-	};
-
-	led_cfg: led-cfg {
-		led-pins {
-			pinmux = <ESP32S31_MATRIX_OUT(60, ESP32S31_SIG_RMT_OUT0)>;
 		};
 	};
 
@@ -148,11 +138,4 @@
 	pinctrl-0 = <&i2c1_cfg>;
 	clock-frequency = <100000>;
 	status = "disabled";
-};
-
-/* WS2812 RGB LED on GPIO60. */
-&rgb_led {
-	pinctrl-names = "default";
-	pinctrl-0 = <&led_cfg>;
-	status = "okay";
 };

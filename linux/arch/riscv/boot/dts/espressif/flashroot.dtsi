@@ -1,0 +1,26 @@
+// SPDX-License-Identifier: GPL-2.0+
+/*
+ * The root in the flash: the "rootfs" and "data" partitions of
+ * bootloader/partitions-flashroot16.csv and partitions-flashroot32.csv.
+ * "data" goes to the end of the flash.
+ */
+&wifi {
+	flash {
+		partitions {
+			compatible = "fixed-partitions";
+			#address-cells = <1>;
+			#size-cells = <1>;
+
+			partition@0 {
+				label = "rootfs";
+				reg = <0x0 0x800000>;
+				read-only;
+			};
+
+			partition@800000 {
+				label = "data";
+				reg = <0x800000 (FLASH_MB * 0x100000 - 0xe10000)>;
+			};
+		};
+	};
+};

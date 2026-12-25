@@ -1,0 +1,10 @@
+# partitions-flashroot16.csv with a "data" partition to the end of 32 MB.
+# All images stay below 16 MB, at the same offsets.
+# Name,   Type, SubType, Offset,   Size,      Flags
+nvs,      data, nvs,     0x9000,   0x6000,
+phy_init, data, phy,     0xF000,   0x1000,
+opensbi,  data, 0x40,    0x10000,  0x40000,
+factory,  app,  factory, 0x50000,  0x1C0000,
+linux,    data, 0x40,    0x210000, 0x400000,
+rootfs,   data, 0x40,    0x610000, 0x800000,
+data,     data, 0x40,    0xE10000, 0x11F0000,

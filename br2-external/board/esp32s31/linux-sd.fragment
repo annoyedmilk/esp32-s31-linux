@@ -1,0 +1,7 @@
+# The root on a microSD card, without a panel (rootfs/sd.conf).
+# No USB host: the USB@HS port of the WeAct board cannot supply 5 V.
+# CONFIG_USB_SUPPORT is not set
+# CONFIG_PHY_ESP32S31_USB is not set
+# CONFIG_SCSI is not set
+# No GMAC takes its MAC address from the eFuse.
+# CONFIG_NVMEM_ESP32S31_EFUSE is not set
