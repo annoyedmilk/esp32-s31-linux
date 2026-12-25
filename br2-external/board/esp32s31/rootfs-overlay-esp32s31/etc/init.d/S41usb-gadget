@@ -1,0 +1,26 @@
+#!/bin/sh
+# SPDX-License-Identifier: MIT
+# The HS USB port is a USB Ethernet gadget (g_ether).  The board is 10.55.0.2
+# and hands the PC 10.55.0.1 by DHCP, so the PC needs no manual setup.
+
+case "$1" in
+start)
+	for i in 1 2 3 4 5 6 7 8 9 10; do
+		[ -d /sys/class/net/usb0 ] && break
+		sleep 1
+	done
+	[ -d /sys/class/net/usb0 ] || exit 0
+	ip addr add 10.55.0.2/24 dev usb0 2>/dev/null
+	ip link set usb0 up
+	# nftables.conf accepts DHCP requests only on the interfaces of ap_dhcp.
+	nft add element inet filter ap_dhcp '{ usb0 }' 2>/dev/null
+	touch /tmp/udhcpd-usb0.leases
+	udhcpd /etc/udhcpd-usb0.conf
+	;;
+stop)
+	killall udhcpd 2>/dev/null
+	ip link set usb0 down 2>/dev/null
+	;;
+*)
+	echo "Usage: $0 {start|stop}"; exit 1 ;;
+esac
