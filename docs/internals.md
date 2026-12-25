@@ -656,7 +656,7 @@ examples, NCM included, for the S31.
 
 ### The console on the USB Serial/JTAG
 
-The boards with `usb` in `CONSOLE` (`boards/*.conf`) have a console there: the
+The boards with `usb` in `CONSOLE` (`boards/*.dts`) have a console there: the
 firmware on hart 0 as its second console, OpenSBI with a copy of its output,
 and Linux as `ttyGS0` with a login
 (`linux/drivers/tty/serial/esp32s31_usb_serial.c`). The first word of
@@ -750,22 +750,29 @@ Linux sees a standard MTD device.
 
 ## The builds
 
-A build is a board (`boards/<board>.conf`) with a memory size
-(`memory/<size>.conf`). `scripts/matrix.sh` makes the list from these files
-for the Makefile, the scripts and the workflows, and `scripts/matrix.sh
-check` finds an error in them. The boards share four root file systems,
-each with its kernel: `flash`, `sd`, `panel` and `usb` (`rootfs/*.conf`).
-Only the loader, OpenSBI and the device tree differ between the boards of
-one root file system.
+A board is one file, `boards/<board>.dts`: its device tree, with the settings
+of the build in a comment at the top. `boards/esp32s31.dts` explains the
+settings. Each memory size of a board is a build. `scripts/matrix.sh` makes
+the list for the Makefile, the scripts and the workflows, and
+`scripts/matrix.sh check` finds an error in the settings. The boards share
+four root file systems, each with its kernel: `flash`, `sd`, `panel` and `usb`
+(`rootfs/*.conf`). Only the loader, OpenSBI and the device tree differ between
+the boards of one root file system.
 
 The device tree is not in the kernel. `scripts/build-dtb.sh` compiles it with
-the memory sizes and the command line of the conf files. It is in the
+the memory sizes and the command line of the settings. It is in the
 `opensbi` partition at +0x30000. The loader copies it to `0x50E70000` and
 gives the address to OpenSBI in `a1`, which passes it to the kernel.
 
-A new board with a known root file system and memory size needs three things:
-`boards/<board>.conf`, a device tree, and a line in the table of README.md.
-A new panel also needs its timings in `bootloader/main/display.c`.
+For a new board, copy the file of a similar one, change it, and run
+`scripts/matrix.sh readme`, which writes the table in the two READMEs. CI
+builds the new board without a change of the workflows. More is necessary only
+for hardware that no board has yet:
+
+- A chip needs its driver in the kernel fragment of the root file system
+  (`br2-external/board/esp32s31/linux-*.fragment`).
+- An RGB panel with other data pins or another size than 800x480 needs a
+  change of `bootloader/main/display.c`, `panel.dtsi` and the memory map.
 
 `scripts/mkdefconfigs.sh` merges `defconfig/common.fragment` with the
 fragment of the root (`flashroot.fragment` or `diskroot.fragment`) and the
@@ -776,12 +783,12 @@ The packages of each root file system are in the README, "Userspace". The
 kernels differ as follows. `linux.config` is the config of `panel`; the other
 three add `linux-headless.fragment` and then their own fragment.
 
-| Root file system | Boards | Kernel |
-| --- | --- | --- |
-| `flash` | The modules alone, Zero, FeatherS31 | The flash window as MTD, squashfs and UBIFS, USB as a device; no card |
-| `sd` | WeAct | The card, USB as a device |
-| `panel` | Korvo-1, Touch-LCD-4.3C | The LCD, touch, the card, USB as a host with keyboards and Ethernet adapters, the RTC; the only kernel with modules |
-| `usb` | Function-CoreBoard-1 | The USB stick, Gigabit Ethernet; no card |
+| Root file system | Kernel |
+| --- | --- |
+| `flash` | The flash window as MTD, squashfs and UBIFS, USB as a device; no card |
+| `sd` | The card, USB as a device |
+| `panel` | The LCD, touch, the card, USB as a host with keyboards and Ethernet adapters, the RTC; the only kernel with modules |
+| `usb` | The USB stick, Gigabit Ethernet; no card |
 
 The disk boards have much space, and the flash has 8 MiB for the root. The
 base (`common.fragment`) keeps the network, security and Bluetooth stack the
@@ -848,7 +855,7 @@ boots or runs of each build on the Korvo-1.
 | Wi-Fi transport | `shared/esp32s31-hosted-shm.h` |
 | Bluetooth for Home Assistant | `tools/ble-ha/` (the proxy, Improv, an ATT server on the HCI user channel) |
 | The flash root | `bootloader/components/esp_hosted/shm_flash.c`, `linux/drivers/net/wireless/espressif/esp_hosted/esp_shm_flash.c` |
-| The boards | `boards/*.conf`, `memory/*.conf`, `rootfs/*.conf`, `scripts/matrix.sh`, `bootloader/main/display.c`, `br2-external/board/esp32s31/defconfig/*.fragment` (each build merges them into `br2-external/configs/*_defconfig`) |
+| The boards | `boards/*.dts`, `rootfs/*.conf`, `scripts/matrix.sh`, `br2-external/board/esp32s31/defconfig/*.fragment` (each build merges them into `br2-external/configs/*_defconfig`) |
 | Pins and GPIO | `linux/drivers/pinctrl/pinctrl-esp32s31.c` (also `/dev/esp32s31-gpiomem` and the GPIO interrupts) |
 | The pinctrl tool | `tools/pinctrl/esp32s31.c` (the registers of a pin), `tools/pinctrl/pinctrl.c` (the command line) |
 | Clocks and resets | `linux/drivers/clk/clk-esp32s31.c` |

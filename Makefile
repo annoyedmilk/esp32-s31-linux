@@ -1,6 +1,6 @@
 SHELL := /bin/bash
 
-# The build: a board of boards/*.conf, with its memory size if it has more
+# The build: a board of boards/*.dts, with its memory size if it has more
 # than one.  esp32s31 is the module alone.  See help and make boards.
 BOARD ?= esp32s31-n16r16
 BOARDS := $(shell scripts/matrix.sh list)
@@ -14,7 +14,7 @@ ESP32S31_VERSION ?= $(shell git describe --always --dirty)
 ESP32S31_VERSION := $(ESP32S31_VERSION)
 export ESP32S31_VERSION
 
-# A setting of the build, from the conf files.
+# A setting of the build (scripts/matrix.sh).
 setting = $(shell eval "$$(scripts/matrix.sh env $(BOARD))"; echo "$$$(1)")
 # The root file system, which the boards share: one of rootfs/*.conf.
 ROOTFS ?= $(call setting,ROOTFS)

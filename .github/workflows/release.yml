@@ -1,6 +1,5 @@
 # Build the root file systems, then the firmware of each board, and publish
-# them.  boards/*.conf, memory/*.conf and rootfs/*.conf give the lists
-# (scripts/matrix.sh).
+# them.  boards/*.dts and rootfs/*.conf give the lists (scripts/matrix.sh).
 #
 # A push of a tag v* makes a GitHub release with the files.  A manual run
 # (Actions > release > Run workflow) builds the same files and keeps them as

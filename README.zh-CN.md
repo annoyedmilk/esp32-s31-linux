@@ -22,26 +22,23 @@ ESP ROM -> ESP-IDF 2nd stage -> loader (hart 0) -> OpenSBI (hart 1) -> Linux (ha
 
 ## 快速开始
 
-共有 12 种构建，均需要至少 16 MB Flash 和 16 MB PSRAM。N32R16 表示 32 MB Flash
-和 16 MB PSRAM。前三种构建用于单独的乐鑫模组，可在任何引出 UART0
-的开发板上使用，下文称为“单独模组”。最后一列为“否”的构建可以编译，
-但尚未在硬件上运行过：请提交 issue 告知结果。每种构建都有文件
-`*-<build>-flash.zip`。
+每种开发板的每种内存容量有一个构建，文件为 `*-<build>-flash.zip`。开发板需要至少
+16 MB Flash 和 16 MB PSRAM；N32R16 表示 32 MB Flash 和 16 MB PSRAM。
+ESP32-S31-WROOM 模组（WROOM-1、-1U、-3 和 -3U）的构建用于单独模组，
+可在任何引出 UART0 的开发板上使用。“已测试”一列给出在硬件上运行过的容量。
+其他构建可以编译，但尚未在硬件上运行过：请提交 issue 告知结果。
 
+<!-- boards: "scripts/matrix.sh readme" writes this table -->
 | 开发板 | 构建 | 根文件系统 | 终端 | 已测试 |
 | --- | --- | --- | --- | --- |
-| ESP32-S31-WROOM-1-N16R16V<br>ESP32-S31-WROOM-1U-N16R16V<br>ESP32-S31-WROOM-3-N16R16V<br>ESP32-S31-WROOM-3U-N16R16V | `esp32s31-n16r16` （默认） | Flash | UART, 原生 USB | 是 |
-| ESP32-S31-WROOM-1-N32R16V<br>ESP32-S31-WROOM-3-N32R16V | `esp32s31-n32r16` | Flash | UART, 原生 USB | 否 |
-| ESP32-S31-WROOM-1-N16R32V<br>ESP32-S31-WROOM-3-N16R32V | `esp32s31-n16r32` | Flash | UART, 原生 USB | 否 |
-| Waveshare ESP32-S31-Zero, N16R16 | `waveshare-zero-n16r16` | Flash | 原生 USB, UART | 否 |
-| Waveshare ESP32-S31-Zero, N32R16 | `waveshare-zero-n32r16` | Flash | 原生 USB, UART | 否 |
-| Waveshare ESP32-S31-Zero, N16R32 | `waveshare-zero-n16r32` | Flash | 原生 USB, UART | 否 |
-| Waveshare ESP32-S31-Zero, N32R32 | `waveshare-zero-n32r32` | Flash | 原生 USB, UART | 否 |
+| ESP32-S31-Function-CoreBoard-1 | `coreboard1` | `disk-usb`（U 盘） | UART, 原生 USB | N16R16 |
+| ESP32-S31-WROOM 模组 | `esp32s31-n16r16`, `esp32s31-n32r16`, `esp32s31-n16r32` | Flash | UART, 原生 USB | N16R16 |
 | Unexpected Maker FeatherS31[D] | `feathers31d` | Flash | 原生 USB, UART | 否 |
-| WeAct Studio ESP32-S31-A | `weact-s31a` | `disk-sd`（microSD 卡） | USB@FS, UART | 否 |
-| Waveshare ESP32-S31-Touch-LCD-4.3C | `waveshare-lcd43c` | `disk-panel`（microSD 卡） | UART（USB 转串口）, LCD | 否 |
-| ESP32-S31-Korvo-1 | `korvo1` | `disk-panel`（microSD 卡） | UART（USB 转串口）, LCD | 是 |
-| ESP32-S31-Function-CoreBoard-1 | `coreboard1` | `disk-usb`（U 盘） | UART（USB 转串口）, 原生 USB | 是 |
+| ESP32-S31-Korvo-1 | `korvo1` | `disk-panel`（microSD 卡） | UART, LCD | N16R16 |
+| Waveshare ESP32-S31-Touch-LCD-4.3C | `waveshare-lcd43c` | `disk-panel`（microSD 卡） | UART, LCD | 否 |
+| Waveshare ESP32-S31-Zero | `waveshare-zero-n16r16`, `waveshare-zero-n32r16`, `waveshare-zero-n16r32`, `waveshare-zero-n32r32` | Flash | 原生 USB, UART | 否 |
+| WeAct Studio ESP32-S31-A | `weact-s31a` | `disk-sd`（microSD 卡） | 原生 USB, UART | 否 |
+<!-- boards end -->
 
 1. 从最新的[发布版本](https://github.com/annoyedmilk/esp32-s31-linux/releases)
    下载对应开发板的文件。
@@ -49,8 +46,9 @@ ESP ROM -> ESP-IDF 2nd stage -> loader (hart 0) -> OpenSBI (hart 1) -> Linux (ha
    （版本见 `bootloader/esptool.version`）。
 3. 连接“终端”一列中的第一个端口。“原生 USB”是芯片的 USB Serial/JTAG 端口，在
    Linux 中为 `ttyGS0`。FeatherS31 上电后需按 USB 按键切换到 Serial/JTAG。
-   Korvo-1 上是 UART Type-C 口。Korvo-1 和 Function-CoreBoard-1 的 USB 转串口芯片
-   是 CP2102N，部分 Function-CoreBoard-1 使用 CH9102X。
+   WeAct 开发板上使用 USB@FS 口，Korvo-1 上使用 UART Type-C 口。
+   Korvo-1 和 Function-CoreBoard-1 的 USB 转串口芯片是 CP2102N，
+   部分 Function-CoreBoard-1 使用 CH9102X。
 4. 烧录：`esptool --chip esp32s31 -p PORT -b 921600 write-flash 0x0 flash.bin`
 5. 写入磁盘镜像，例如使用 [Etcher](https://etcher.io/)。磁盘上的所有数据都会丢失。
    “根文件系统”一列给出镜像名：`disk-sd` 即文件 `*-disk-sd.img.xz`。
@@ -103,8 +101,8 @@ mkdir -p /root/.ssh && chmod 700 /root/.ssh && echo 'ssh-ed25519 AAAA... you@hos
 | WeAct | `korvo1` | 没有 LCD、触摸和 USB 主机；RGB LED 在 GPIO42 上；与单独模组一样有原生 USB 控制台和到电脑的以太网 |
 | Touch-LCD-4.3C | `korvo1` | 触摸控制器为 GT911，有 RTC，红色 LED 代替 RGB LED |
 
-“磁盘开发板”是根文件系统位于存储卡或 U 盘上的开发板：`weact-s31a`、
-`waveshare-lcd43c`、`korvo1` 和 `coreboard1`。
+“磁盘开发板”是第一个表格中根文件系统为 `disk-*` 的开发板：
+根文件系统位于存储卡或 U 盘上。
 
 | 功能 | 单独模组（`esp32s31-*`） | `coreboard1` | `korvo1` |
 | --- | --- | --- | --- |
@@ -135,7 +133,7 @@ mkdir -p /root/.ssh && chmod 700 /root/.ssh && echo 'ssh-ed25519 AAAA... you@hos
 | GPIO、硬件随机数、`curl` HTTPS、SSH（Dropbear，仅密钥） | 是 | 是 | 是 |
 | 用 `pinctrl` 查看引脚功能、上下拉和电平（与 Raspberry Pi 相同），GPIO 线带网络名称 | 是 | 是 | 是 |
 | GPIO 中断：`gpiomon` 和 libgpiod 的边沿事件，消抖 | 是 | 是 | 是 |
-| 用户空间 I2C（`/dev/i2c-N`、`i2cdetect`、`i2cget`、`i2cset`） | 否；`esp32s31.dts` 中有一个禁用的示例总线 | ESP_I2C（GPIO50/51）上的 `i2c-0`；J2 第 13、14 脚上有禁用的示例 | `i2c-0`：触摸控制器和音频编解码器 |
+| 用户空间 I2C（`/dev/i2c-N`、`i2cdetect`、`i2cget`、`i2cset`） | 否；`boards/esp32s31.dts` 中有一个禁用的示例总线 | ESP_I2C（GPIO50/51）上的 `i2c-0`；J2 第 13、14 脚上有禁用的示例 | `i2c-0`：触摸控制器和音频编解码器 |
 
 说明：
 
@@ -247,10 +245,10 @@ mkdir -p /root/.ssh && chmod 700 /root/.ssh && echo 'ssh-ed25519 AAAA... you@hos
 - **I2C。** `i2cdetect -l` 列出总线，`i2cdetect -y 0` 扫描总线 0，
   `i2cget -y 0 0x48 0x00` 读取一个寄存器。只扫描你了解的总线，
   不要向开发板自带的器件写入。在 Function-CoreBoard-1 上，总线 0 是 ESP_I2C。
-  要接排针 J2 上的器件，在 `esp32s31_coreboard1.dts` 中把 `&i2c1` 设为
+  要接排针 J2 上的器件，在 `boards/coreboard1.dts` 中把 `&i2c1` 设为
   `status = "okay"`（SDA 在第 13 脚，SCL 在第 14 脚），并加 4.7 kΩ 上拉电阻到
-  3V3。单独模组在 GPIO47 和 GPIO48 上也有这样的示例总线（`esp32s31.dts`），Zero
-  则在 GPIO0 和 GPIO1 上（`esp32s31_waveshare_zero.dts`）。修改设备树后运行
+  3V3。单独模组在 GPIO47 和 GPIO48 上也有这样的示例总线（`boards/esp32s31.dts`），Zero
+  则在 GPIO0 和 GPIO1 上（`boards/waveshare-zero.dts`）。修改设备树后运行
   `make firmware` 即可，不需要新内核。
 - **LED**（带 WS2812 的开发板）。
   `/usr/share/examples/led.sh R G B`（0 到 255）设置 WS2812：它写入
@@ -361,8 +359,8 @@ make monitor BOARD=korvo1 SERIAL_PORT=/dev/cu.usbserial-XXXX
 
 `LICENSE`（MIT）适用于构建系统、脚本和 rootfs 文件。其他文件带有 SPDX 头：
 `bootloader/` 和 OpenSBI 平台代码为 BSD-2-Clause，
-`bootloader/components/esp_hosted/` 为 Apache-2.0，`linux/` 为 GPL-2.0
-（设备树绑定为 GPL-2.0 或 BSD-2-Clause），`shared/esp32s31-hosted-shm.h` 为
+`bootloader/components/esp_hosted/` 为 Apache-2.0，
+`boards/` 和 `linux/` 为 GPL-2.0（设备树绑定为 GPL-2.0 或 BSD-2-Clause），`shared/esp32s31-hosted-shm.h` 为
 GPL-2.0 或 Apache-2.0。
 
 补丁（`linux/patches/`、`opensbi/patches/`、`bootloader/idf-patches/`、

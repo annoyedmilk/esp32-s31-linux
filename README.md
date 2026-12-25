@@ -20,27 +20,25 @@ code is, and where the official documents of the chip and the boards are.
 
 ## Quick start
 
-There are 12 builds. Each needs at least 16 MB of flash and 16 MB of PSRAM.
-N32R16 is 32 MB of flash and 16 MB of PSRAM. The first three builds are for
-the Espressif modules alone, on any board with UART0: this page calls them
-"the module alone". The builds with "no" in the last column compile, but
-nobody ran them on hardware: please open an issue and tell how it goes. Each
-build has a file `*-<build>-flash.zip`.
+Each board has one build for each memory size, with a file
+`*-<build>-flash.zip`. A board needs at least 16 MB of flash and 16 MB of
+PSRAM; N32R16 is 32 MB of flash and 16 MB of PSRAM. The builds of the
+ESP32-S31-WROOM modules (WROOM-1, -1U, -3 and -3U) are for the module alone,
+on any board with UART0. The column "Tested" has the sizes that ran on
+hardware. The other builds compile, but nobody ran them: please open an issue
+and tell how it goes.
 
+<!-- boards: "scripts/matrix.sh readme" writes this table -->
 | Board | Build | Root | Terminal | Tested |
 | --- | --- | --- | --- | --- |
-| ESP32-S31-WROOM-1-N16R16V<br>ESP32-S31-WROOM-1U-N16R16V<br>ESP32-S31-WROOM-3-N16R16V<br>ESP32-S31-WROOM-3U-N16R16V | `esp32s31-n16r16` (the default) | flash | UART, native USB | yes |
-| ESP32-S31-WROOM-1-N32R16V<br>ESP32-S31-WROOM-3-N32R16V | `esp32s31-n32r16` | flash | UART, native USB | no |
-| ESP32-S31-WROOM-1-N16R32V<br>ESP32-S31-WROOM-3-N16R32V | `esp32s31-n16r32` | flash | UART, native USB | no |
-| Waveshare ESP32-S31-Zero, N16R16 | `waveshare-zero-n16r16` | flash | native USB, UART | no |
-| Waveshare ESP32-S31-Zero, N32R16 | `waveshare-zero-n32r16` | flash | native USB, UART | no |
-| Waveshare ESP32-S31-Zero, N16R32 | `waveshare-zero-n16r32` | flash | native USB, UART | no |
-| Waveshare ESP32-S31-Zero, N32R32 | `waveshare-zero-n32r32` | flash | native USB, UART | no |
+| ESP32-S31-Function-CoreBoard-1 | `coreboard1` | `disk-usb` on a USB stick | UART, native USB | N16R16 |
+| ESP32-S31-WROOM modules | `esp32s31-n16r16`, `esp32s31-n32r16`, `esp32s31-n16r32` | flash | UART, native USB | N16R16 |
 | Unexpected Maker FeatherS31[D] | `feathers31d` | flash | native USB, UART | no |
-| WeAct Studio ESP32-S31-A | `weact-s31a` | `disk-sd` on a microSD card | USB@FS, UART | no |
-| Waveshare ESP32-S31-Touch-LCD-4.3C | `waveshare-lcd43c` | `disk-panel` on a microSD card | UART (USB bridge), LCD | no |
-| ESP32-S31-Korvo-1 | `korvo1` | `disk-panel` on a microSD card | UART (USB bridge), LCD | yes |
-| ESP32-S31-Function-CoreBoard-1 | `coreboard1` | `disk-usb` on a USB stick | UART (USB bridge), native USB | yes |
+| ESP32-S31-Korvo-1 | `korvo1` | `disk-panel` on a microSD card | UART, LCD | N16R16 |
+| Waveshare ESP32-S31-Touch-LCD-4.3C | `waveshare-lcd43c` | `disk-panel` on a microSD card | UART, LCD | no |
+| Waveshare ESP32-S31-Zero | `waveshare-zero-n16r16`, `waveshare-zero-n32r16`, `waveshare-zero-n16r32`, `waveshare-zero-n32r32` | flash | native USB, UART | no |
+| WeAct Studio ESP32-S31-A | `weact-s31a` | `disk-sd` on a microSD card | native USB, UART | no |
+<!-- boards end -->
 
 1. Get the files of your board from the newest
    [release](https://github.com/annoyedmilk/esp32-s31-linux/releases).
@@ -49,9 +47,9 @@ build has a file `*-<build>-flash.zip`.
 3. Connect the port that the column "Terminal" names first. "Native USB" is
    the USB Serial/JTAG port of the chip: Linux has it as `ttyGS0`. On the
    FeatherS31, push the USB button after power-up, for Serial/JTAG. On the
-   Korvo-1, use the UART Type-C port. The USB bridge is a CP2102N on the
-   Korvo-1 and the Function-CoreBoard-1. Some Function-CoreBoard-1 boards
-   have a CH9102X.
+   WeAct board, use the port USB@FS, and on the Korvo-1 the UART Type-C port.
+   The USB bridge is a CP2102N on the Korvo-1 and the Function-CoreBoard-1.
+   Some Function-CoreBoard-1 boards have a CH9102X.
 4. Flash: `esptool --chip esp32s31 -p PORT -b 921600 write-flash 0x0 flash.bin`
 5. Write the disk image, for example with [Etcher](https://etcher.io/). All
    data on the disk is lost. The column "Root" names the image: `disk-sd` is
@@ -108,8 +106,8 @@ them:
 | WeAct | `korvo1` | no LCD, touch or USB host; RGB LED on GPIO42; the native USB console and Ethernet to a PC, as the module alone |
 | Touch-LCD-4.3C | `korvo1` | GT911 touch controller, RTC, a red LED instead of the RGB LED |
 
-The "disk boards" are those with their root on a card or a USB stick:
-`weact-s31a`, `waveshare-lcd43c`, `korvo1` and `coreboard1`.
+The "disk boards" are those with a `disk-*` root in the first table: the root
+is on a card or a USB stick.
 
 | Feature | Module alone (`esp32s31-*`) | `coreboard1` | `korvo1` |
 | --- | --- | --- | --- |
@@ -140,7 +138,7 @@ The "disk boards" are those with their root on a card or a USB stick:
 | GPIO, hardware RNG, HTTPS with `curl`, SSH (Dropbear, key only) | yes | yes | yes |
 | Pin functions, pulls and levels with `pinctrl` (as on the Raspberry Pi), net names on the GPIO lines | yes | yes | yes |
 | GPIO interrupts: edge events for `gpiomon` and libgpiod, debounce | yes | yes | yes |
-| I2C for user space (`/dev/i2c-N`, `i2cdetect`, `i2cget`, `i2cset`) | no; a disabled example bus in `esp32s31.dts` | `i2c-0` on ESP_I2C (GPIO50/51); a disabled example on J2 pins 13 and 14 | `i2c-0`: the touch controller and the codec |
+| I2C for user space (`/dev/i2c-N`, `i2cdetect`, `i2cget`, `i2cset`) | no; a disabled example bus in `boards/esp32s31.dts` | `i2c-0` on ESP_I2C (GPIO50/51); a disabled example on J2 pins 13 and 14 | `i2c-0`: the touch controller and the codec |
 
 Notes:
 
@@ -273,10 +271,10 @@ scripts.
   `i2cget -y 0 0x48 0x00` reads a register. Scan only a bus that you know, and
   do not write to the devices of the board. On the Function-CoreBoard-1, bus 0
   is ESP_I2C. For header J2, set `status = "okay"` for `&i2c1` in
-  `esp32s31_coreboard1.dts` (SDA on pin 13, SCL on pin 14) and add 4.7 kOhm
+  `boards/coreboard1.dts` (SDA on pin 13, SCL on pin 14) and add 4.7 kOhm
   pull-ups to 3V3. The module alone has such an example bus on GPIO47 and
-  GPIO48 (`esp32s31.dts`), and the Zero on GPIO0 and GPIO1
-  (`esp32s31_waveshare_zero.dts`). A change of the device tree needs `make
+  GPIO48 (`boards/esp32s31.dts`), and the Zero on GPIO0 and GPIO1
+  (`boards/waveshare-zero.dts`). A change of the device tree needs `make
   firmware`, but no new kernel.
 - **LED** (a board with a WS2812).
   `/usr/share/examples/led.sh R G B` (0 to 255) sets the WS2812: it
@@ -405,9 +403,9 @@ make monitor BOARD=korvo1 SERIAL_PORT=/dev/cu.usbserial-XXXX
 
 `LICENSE` (MIT) applies to the build system, scripts and rootfs files. Other
 files have SPDX headers: `bootloader/` and the OpenSBI platform are
-BSD-2-Clause, `bootloader/components/esp_hosted/` is Apache-2.0, `linux/`
-is GPL-2.0 (the device tree bindings are GPL-2.0 or BSD-2-Clause), and
-`shared/esp32s31-hosted-shm.h` is GPL-2.0 or Apache-2.0.
+BSD-2-Clause, `bootloader/components/esp_hosted/` is Apache-2.0, `boards/` and
+`linux/` are GPL-2.0 (the device tree bindings are GPL-2.0 or BSD-2-Clause),
+and `shared/esp32s31-hosted-shm.h` is GPL-2.0 or Apache-2.0.
 
 A patch (`linux/patches/`, `opensbi/patches/`, `bootloader/idf-patches/`,
 `br2-external/patches/` and the patches in `br2-external/package/*/`) has

@@ -104,7 +104,7 @@ This build is not tested on hardware.  Please report how it runs:
 https://github.com/annoyedmilk/esp32-s31-linux/issues
 "
 cat > "$stage/FLASH.txt" <<TXT
-ESP32-S31 Linux $version for $TITLE
+ESP32-S31 Linux $version for the $TITLE
 (${FLASH_MB} MB of flash, ${PSRAM_MB} MB of PSRAM)
 $community
 1. Install the tested esptool:  pip install "esptool==$esptool_version"

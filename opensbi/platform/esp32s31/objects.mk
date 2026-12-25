@@ -1,10 +1,10 @@
 # Copy the boot console to the USB Serial/JTAG CDC endpoint.
 ESP32S31_USB_SERIAL_JTAG_CONSOLE ?= 1
 
-# Uncached frame buffer for the LCD.  The Makefile sets it from boards/*.conf.
+# Uncached frame buffer for the LCD.  The Makefile sets it from boards/*.dts.
 ESP32S31_FB_UNCACHED ?= 0
 
-# The size of the PSRAM, from memory/*.conf.
+# The size of the PSRAM, also from boards/*.dts.
 ESP32S31_PSRAM_MB ?= 16
 
 # The CPU has no mstatush and the CLIC no SIE.  shared/ has the shared-memory

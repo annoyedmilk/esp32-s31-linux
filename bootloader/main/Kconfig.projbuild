@@ -1,10 +1,10 @@
 menu "ESP32-S31 Linux loader"
 
+# scripts/matrix.sh sets all of them from boards/*.dts.
+
 config S31_LINUX_PSRAM_MB
     int "Size of the PSRAM in MB"
     default 16
-    help
-        scripts/matrix.sh sets this and the panel from boards/*.conf.
 
 config S31_LINUX_DISPLAY
     bool "Start an 800x480 RGB panel"
@@ -13,16 +13,32 @@ config S31_LINUX_DISPLAY
         The loader starts the panel and keeps its frame buffer at
         0x50F40000 for Linux.
 
-choice S31_LINUX_PANEL
-    prompt "Panel"
-    depends on S31_LINUX_DISPLAY
+if S31_LINUX_DISPLAY
 
-config S31_LINUX_PANEL_KORVO1
-    bool "ESP32-S31-Korvo-1"
+config S31_LINUX_LCD_PCLK_HZ
+    int "Pixel clock in Hz"
 
-config S31_LINUX_PANEL_WAVESHARE_LCD43C
-    bool "Waveshare ESP32-S31-Touch-LCD-4.3C"
+config S31_LINUX_LCD_DISP_GPIO
+    int "GPIO of the DISP signal, or -1"
 
-endchoice
+config S31_LINUX_LCD_HSYNC
+    int "Horizontal sync pulse in pixels"
+
+config S31_LINUX_LCD_HBACK
+    int "Horizontal back porch in pixels"
+
+config S31_LINUX_LCD_HFRONT
+    int "Horizontal front porch in pixels"
+
+config S31_LINUX_LCD_VSYNC
+    int "Vertical sync pulse in lines"
+
+config S31_LINUX_LCD_VBACK
+    int "Vertical back porch in lines"
+
+config S31_LINUX_LCD_VFRONT
+    int "Vertical front porch in lines"
+
+endif
 
 endmenu

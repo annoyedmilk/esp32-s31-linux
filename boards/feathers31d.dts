@@ -1,4 +1,14 @@
 // SPDX-License-Identifier: GPL-2.0+
+/* build
+TITLE="Unexpected Maker FeatherS31[D]"
+MEMORY="n16r16"
+ROOTFS=flash
+# UART0 is on the header.
+CONSOLE="usb uart"
+# PORT_NOTE: a step before the board has the first port, for FLASH.txt.
+PORT_NOTE="Push the USB button of the board after power-up: the pink LED goes off."
+TESTED=""
+*/
 /*
  * Unexpected Maker FeatherS31[D]: a WS2812 RGB LED on GPIO45, a blue LED on
  * GPIO13, two I2C buses and a MAX17048 fuel gauge.  A switch connects the

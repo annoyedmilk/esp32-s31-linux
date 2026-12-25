@@ -28,22 +28,6 @@
 #define LCD_V_RES              480U
 #define LCD_FB_SIZE            (LCD_H_RES * LCD_V_RES * 2U)
 
-/* The two panels use the same data and sync pins. */
-#if CONFIG_S31_LINUX_PANEL_WAVESHARE_LCD43C
-/* Waveshare uses 26 MHz (63 Hz).  16 MHz (39 Hz) loads the PSRAM less. */
-#define LCD_PCLK_HZ            16000000U
-#define LCD_DISP_GPIO          -1  /* DISP has a pull-up; GPIO38 is the I2S LRCK */
-#define LCD_PORCHES \
-    .hsync_pulse_width = 4,  .hsync_back_porch = 8,  .hsync_front_porch = 8, \
-    .vsync_pulse_width = 4,  .vsync_back_porch = 8,  .vsync_front_porch = 8
-#else
-#define LCD_PCLK_HZ            18000000U
-#define LCD_DISP_GPIO          38
-#define LCD_PORCHES \
-    .hsync_pulse_width = 40, .hsync_back_porch = 40, .hsync_front_porch = 48, \
-    .vsync_pulse_width = 23, .vsync_back_porch = 32, .vsync_front_porch = 13
-#endif
-
 /* The descriptor ring, outside the heap: the DMA reads it after the handoff. */
 #define LCD_DMA_LINK_ADDR      0x2F079000U
 #define LCD_DMA_LINK_SIZE      0x1000U
@@ -140,10 +124,15 @@ bool display_init(void)
     const esp_lcd_rgb_panel_config_t config = {
         .clk_src = LCD_CLK_SRC_PLL160M,
         .timings = {
-            .pclk_hz = LCD_PCLK_HZ,
+            .pclk_hz = CONFIG_S31_LINUX_LCD_PCLK_HZ,
             .h_res = LCD_H_RES,
             .v_res = LCD_V_RES,
-            LCD_PORCHES,
+            .hsync_pulse_width = CONFIG_S31_LINUX_LCD_HSYNC,
+            .hsync_back_porch = CONFIG_S31_LINUX_LCD_HBACK,
+            .hsync_front_porch = CONFIG_S31_LINUX_LCD_HFRONT,
+            .vsync_pulse_width = CONFIG_S31_LINUX_LCD_VSYNC,
+            .vsync_back_porch = CONFIG_S31_LINUX_LCD_VBACK,
+            .vsync_front_porch = CONFIG_S31_LINUX_LCD_VFRONT,
             .flags.pclk_active_neg = true,
         },
         .data_width = 16,
@@ -152,11 +141,12 @@ bool display_init(void)
         .num_fbs = 1,
         .user_fbs = { (void *)LCD_FB_ADDR },
         .dma_burst_size = 64,
+        /* The panels use the same data and sync pins. */
         .hsync_gpio_num = 44,
         .vsync_gpio_num = 45,
         .de_gpio_num = 43,
         .pclk_gpio_num = 40,
-        .disp_gpio_num = LCD_DISP_GPIO,
+        .disp_gpio_num = CONFIG_S31_LINUX_LCD_DISP_GPIO,
         .data_gpio_nums = {
             8, 9, 10, 11, 12, 13, 14, 15,
             16, 17, 18, 19, 33, 34, 35, 36,

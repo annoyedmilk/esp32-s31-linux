@@ -1,4 +1,19 @@
 // SPDX-License-Identifier: GPL-2.0+
+/* build
+TITLE="Waveshare ESP32-S31-Touch-LCD-4.3C"
+MEMORY="n16r16"
+ROOTFS=panel
+# The USB-C port is a USB bridge on UART0 (CH343P).  The panel uses the pins
+# of the native USB: no usb.
+CONSOLE="uart lcd"
+# Waveshare uses 26 MHz (63 Hz).  16 MHz (39 Hz) loads the PSRAM less.
+PANEL_CLOCK=16000000
+PANEL_H="4 8 8"
+PANEL_V="4 8 8"
+# DISP has a pull-up; GPIO38 is the I2S LRCK.
+PANEL_DISP=-1
+TESTED=""
+*/
 /*
  * Waveshare ESP32-S31-Touch-LCD-4.3C: 800x480 RGB panel with a GT911 touch
  * controller, microSD slot, USB 2.0 host port, RTC and a red LED.  Linux 7.3

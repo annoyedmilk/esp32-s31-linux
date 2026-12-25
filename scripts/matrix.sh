@@ -1,6 +1,8 @@
 #!/bin/sh
 # SPDX-License-Identifier: MIT
-# The builds, from boards/*.conf, memory/*.conf and rootfs/*.conf.  The
+# The builds.  A board is one file, boards/*.dts: its device tree, with the
+# settings of the build in a comment at the top (boards/esp32s31.dts explains
+# them).  The boards share the root file systems of rootfs/*.conf.  The
 # Makefile, the scripts and the workflows get their lists here.
 #
 #   scripts/matrix.sh list         the builds, one in each line
@@ -8,28 +10,34 @@
 #   scripts/matrix.sh rootfs       the root file systems as JSON
 #   scripts/matrix.sh env BUILD    the settings of a build, for eval
 #   scripts/matrix.sh sdkconfig BUILD    the loader settings of a build
-#   scripts/matrix.sh check        an error in a conf file stops it
+#   scripts/matrix.sh readme       write the table of the boards in the READMEs
+#   scripts/matrix.sh check        find an error in the settings and the tables
 set -eu
 
 cd "$(dirname "$0")/.."
-dts=linux/arch/riscv/boot/dts/espressif
 
 die() {
 	echo "matrix.sh: $*" >&2
 	exit 1
 }
 
+# Set the variables of the board $1: the lines from "/* build" to "*/".
+settings() {
+	# shellcheck disable=SC2034
+	TITLE='' MEMORY='' ROOTFS='' CONSOLE='' TESTED='' PORT_NOTE=''
+	PANEL_CLOCK='' PANEL_H='' PANEL_V='' PANEL_DISP=''
+	eval "$(awk '/^\*\/$/ { exit } on; /^\/\* build$/ { on = 1 }' "boards/$1.dts")"
+}
+
 # Lines of BUILD BOARD MEMORY.
 builds() {
-	for conf in boards/*.conf; do
+	for DTS in boards/*.dts; do
 		(
-			board=$(basename "$conf" .conf)
-			MEMORY=
-			# shellcheck source=boards/esp32s31.conf
-			. "./$conf"
+			board=$(basename "$DTS" .dts)
+			settings "$board"
 			# shellcheck disable=SC2086
 			set -- $MEMORY
-			[ $# -gt 0 ] || die "$conf has no MEMORY"
+			[ $# -gt 0 ] || die "$DTS has no MEMORY"
 			for m; do
 				if [ $# = 1 ]; then
 					echo "$board $board $m"
@@ -46,19 +54,23 @@ load() {
 	line=$(builds | grep "^$1 ") || die "no build $1: see scripts/matrix.sh list"
 	# shellcheck disable=SC2086
 	set -- $line
-	BUILD=$1 board=$2 MEM=$3
+	BUILD=$1 MEM=$3
 	# env_of prints some of these for the other scripts.
 	# shellcheck disable=SC2034
-	TITLE='' ROOTFS='' DTS='' CONSOLE='' PANEL='' TESTED='' DISK_TEXT='' PORT_NOTE='' ROOTARGS=''
-	# shellcheck source=boards/esp32s31.conf
-	. "./boards/$board.conf"
-	[ -f "memory/$MEM.conf" ] || die "$BUILD: no memory/$MEM.conf"
-	# shellcheck source=memory/n16r16.conf
-	. "./memory/$MEM.conf"
+	DTS=boards/$2.dts DISK_TEXT='' ROOTARGS=''
+	settings "$2"
+	case $MEM in
+	n16r16 | n16r32 | n32r16 | n32r32) ;;
+	*) die "$BUILD: unknown MEMORY $MEM" ;;
+	esac
+	FLASH_MB=${MEM#n} PSRAM_MB=${MEM#*r}
+	FLASH_MB=${FLASH_MB%r*}
 	[ -f "rootfs/$ROOTFS.conf" ] || die "$BUILD: no rootfs/$ROOTFS.conf"
 	# shellcheck source=rootfs/sd.conf
 	. "./rootfs/$ROOTFS.conf"
 	PARTITIONS=partitions-${ROOT}root$FLASH_MB.csv
+	# With the root on a disk, 16 MB of flash are enough.
+	[ "$ROOT" = flash ] || PARTITIONS=partitions-diskroot16.csv
 	STATUS=community
 	# shellcheck disable=SC2034
 	case " $TESTED " in *" $MEM "*) STATUS=tested ;; esac
@@ -85,6 +97,13 @@ env_of() {
 	done
 }
 
+# AXIS SYNC BACK FRONT: the timing of the panel.
+timing() {
+	echo "CONFIG_S31_LINUX_LCD_$1SYNC=$2"
+	echo "CONFIG_S31_LINUX_LCD_$1BACK=$3"
+	echo "CONFIG_S31_LINUX_LCD_$1FRONT=$4"
+}
+
 sdkconfig() {
 	load "$1"
 	cat <<TXT
@@ -100,8 +119,48 @@ TXT
 	fi
 	if [ "$LCD" = 1 ]; then
 		echo CONFIG_S31_LINUX_DISPLAY=y
-		echo "CONFIG_S31_LINUX_PANEL_$(echo "$PANEL" | tr a-z- A-Z_)=y"
+		echo "CONFIG_S31_LINUX_LCD_PCLK_HZ=$PANEL_CLOCK"
+		echo "CONFIG_S31_LINUX_LCD_DISP_GPIO=$PANEL_DISP"
+		# shellcheck disable=SC2086
+		timing H $PANEL_H
+		# shellcheck disable=SC2086
+		timing V $PANEL_V
 	fi
+}
+
+# The table of the boards for the README $1, one row for each board.
+table() {
+	for DTS in boards/*.dts; do
+		(
+			board=$(basename "$DTS" .dts)
+			names=$(builds | awk -v b="$board" '$2 == b { printf "%s`%s`", s, $1; s = ", " }')
+			load "$(builds | awk -v b="$board" '$2 == b { print $1; exit }')"
+			root=flash
+			[ "$ROOT" = flash ] || root="\`disk-$ROOTFS\` on a $DISK_TEXT"
+			terminal=$(echo "$CONSOLE" | sed 's/ /, /g; s/uart/UART/; s/usb/native USB/; s/lcd/LCD/')
+			tested=$(echo "${TESTED:-no}" | sed '/^no$/!{ y/nr/NR/; s/ /, /g; }')
+			echo "| $TITLE | $names | $root | $terminal | $tested |"
+		)
+	done | case $1 in
+	README.md)
+		echo '| Board | Build | Root | Terminal | Tested |'
+		echo '| --- | --- | --- | --- | --- |'
+		cat
+		;;
+	*)
+		echo '| 开发板 | 构建 | 根文件系统 | 终端 | 已测试 |'
+		echo '| --- | --- | --- | --- | --- |'
+		sed 's/ modules |/ 模组 |/; s/| flash |/| Flash |/; s/native USB/原生 USB/; s/| no |$/| 否 |/
+			s/ on a microSD card/（microSD 卡）/; s/ on a USB stick/（U 盘）/'
+		;;
+	esac
+}
+
+# The README $1 with a new table between its two "boards" comments.
+readme() {
+	awk '{ print } /^<!-- boards:/ { exit }' "$1"
+	table "$1"
+	awk '/^<!-- boards end/ { on = 1 } on' "$1"
 }
 
 check() {
@@ -111,21 +170,24 @@ check() {
 			load "$build"
 			[ -n "$TITLE" ] || die "$build: no TITLE"
 			[ -n "$ROOTARGS" ] || die "$build: no ROOTARGS in rootfs/$ROOTFS.conf"
-			[ -f "$dts/$DTS.dts" ] || die "$build: no $dts/$DTS.dts"
 			[ -f "bootloader/$PARTITIONS" ] || die "$build: no bootloader/$PARTITIONS"
 			[ -f "br2-external/board/esp32s31/defconfig/$ROOTFS.fragment" ] ||
 				die "$build: no defconfig/$ROOTFS.fragment"
 			# The panel and the native USB share GPIO33 and GPIO34.
 			[ "$LCD$USB_CONSOLE" != 11 ] || die "$build: lcd and usb share pins"
-			[ "$LCD" = 0 ] || [ -n "$PANEL" ] || die "$build: lcd without PANEL"
+			# shellcheck disable=SC2086
+			if [ "$LCD" = 1 ]; then
+				set -- $PANEL_CLOCK $PANEL_H $PANEL_V $PANEL_DISP
+				[ $# = 8 ] || die "$build: lcd needs PANEL_CLOCK, _H, _V and _DISP"
+			fi
 			case " $CONSOLE " in *" uart "*) ;; *) die "$build: no uart" ;; esac
 			for m in $TESTED; do
 				case " $MEMORY " in *" $m "*) ;; *) die "$build: TESTED $m is not in MEMORY" ;; esac
 			done
-			for f in README.md README.zh-CN.md; do
-				grep -qF "\`$build\`" $f || die "$build is not in $f"
-			done
 		)
+	done
+	for f in README.md README.zh-CN.md; do
+		readme $f | cmp -s - $f || die "the table in $f is old: run scripts/matrix.sh readme"
 	done
 }
 
@@ -138,9 +200,15 @@ rootfs)
 	;;
 env) env_of "${2:?usage: $0 env BUILD}" ;;
 sdkconfig) sdkconfig "${2:?usage: $0 sdkconfig BUILD}" ;;
+readme)
+	for f in README.md README.zh-CN.md; do
+		new=$(readme $f)
+		printf '%s\n' "$new" > $f
+	done
+	;;
 check) check ;;
 *)
-	echo "usage: $0 list | builds | rootfs | env BUILD | sdkconfig BUILD | check" >&2
+	echo "usage: $0 list | builds | rootfs | env BUILD | sdkconfig BUILD | readme | check" >&2
 	exit 2
 	;;
 esac

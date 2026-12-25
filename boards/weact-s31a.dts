@@ -1,4 +1,12 @@
 // SPDX-License-Identifier: GPL-2.0+
+/* build
+TITLE="WeAct Studio ESP32-S31-A"
+MEMORY="n16r16"
+ROOTFS=sd
+# UART0 is on the 6-pin header "UART Download".
+CONSOLE="usb uart"
+TESTED=""
+*/
 /*
  * WeAct Studio ESP32-S31-A: a microSD slot, a WS2812 RGB LED on GPIO42, the
  * KEY button on GPIO43 and two Type-C ports: USB@FS is the native USB with

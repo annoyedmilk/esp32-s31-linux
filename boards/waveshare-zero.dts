@@ -1,4 +1,13 @@
 // SPDX-License-Identifier: GPL-2.0+
+/* build
+# Also for the -M versions, with headers.
+TITLE="Waveshare ESP32-S31-Zero"
+MEMORY="n16r16 n32r16 n16r32 n32r32"
+ROOTFS=flash
+# UART0 (TXD0, RXD0) is on the pin header.
+CONSOLE="usb uart"
+TESTED=""
+*/
 /*
  * Waveshare ESP32-S31-Zero: a WS2812 RGB LED on GPIO60, the BOOT button on
  * GPIO61 and one Type-C port, the native USB.  The 40-pin connector is for an

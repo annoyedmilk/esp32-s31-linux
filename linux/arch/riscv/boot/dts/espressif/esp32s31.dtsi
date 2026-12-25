@@ -12,7 +12,7 @@
 
 /*
  * scripts/build-dtb.sh defines PSRAM_MB, FLASH_MB, BOOTARGS and USB_CONSOLE
- * from the conf files of the build.  A board with a WS2812 RGB LED defines
+ * from the settings of the build.  A board with a WS2812 RGB LED defines
  * RGB_LED_GPIO before it includes this file.
  */
 
