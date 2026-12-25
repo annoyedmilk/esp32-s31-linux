@@ -1,9 +1,10 @@
 # rootfs/flash.conf: the modules alone and the boards without a disk.  The
 # root is in the flash (flashroot.fragment).
 #
-# The flash root files (overlay-init), then the motd and the examples.
-BR2_ROOTFS_OVERLAY="$(BR2_EXTERNAL_ESP32S31_PATH)/board/esp32s31/rootfs-overlay $(BR2_EXTERNAL_ESP32S31_PATH)/board/esp32s31/rootfs-overlay-flashroot $(BR2_EXTERNAL_ESP32S31_PATH)/board/esp32s31/rootfs-overlay-flash $(BR2_EXTERNAL_ESP32S31_PATH)/../local-overlay"
-# No panel, card or USB host, and the flash window as MTD.
-BR2_LINUX_KERNEL_CONFIG_FRAGMENT_FILES="$(BR2_EXTERNAL_ESP32S31_PATH)/board/esp32s31/linux-headless.fragment $(BR2_EXTERNAL_ESP32S31_PATH)/board/esp32s31/linux-flash.fragment"
+# The flash root files (overlay-init), Ethernet over USB, then the motd and
+# the examples.
+BR2_ROOTFS_OVERLAY="$(BR2_EXTERNAL_ESP32S31_PATH)/board/esp32s31/rootfs-overlay $(BR2_EXTERNAL_ESP32S31_PATH)/board/esp32s31/rootfs-overlay-flashroot $(BR2_EXTERNAL_ESP32S31_PATH)/board/esp32s31/rootfs-overlay-gadget $(BR2_EXTERNAL_ESP32S31_PATH)/board/esp32s31/rootfs-overlay-flash $(BR2_EXTERNAL_ESP32S31_PATH)/../local-overlay"
+# No panel or card, the USB port as a device, and the flash window as MTD.
+BR2_LINUX_KERNEL_CONFIG_FRAGMENT_FILES="$(BR2_EXTERNAL_ESP32S31_PATH)/board/esp32s31/linux-headless.fragment $(BR2_EXTERNAL_ESP32S31_PATH)/board/esp32s31/linux-gadget.fragment $(BR2_EXTERNAL_ESP32S31_PATH)/board/esp32s31/linux-flash.fragment"
 # A login on the native USB.
 BR2_ROOTFS_POST_SCRIPT_ARGS="ttyGS0"

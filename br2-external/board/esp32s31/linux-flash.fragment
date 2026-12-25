@@ -2,12 +2,10 @@
 # boards.  The root is the squashfs partition of the flash window, and
 # overlay-init puts the data partition over it.
 
-# No USB host and no disk.  zram stays.  No GMAC to take a MAC address from
+# No disk.  zram stays.  No GMAC to take a MAC address from
 # the eFuse (MTD selects NVMEM).
 # CONFIG_NVMEM_ESP32S31_EFUSE is not set
 # CONFIG_MMC is not set
-# CONFIG_USB_SUPPORT is not set
-# CONFIG_PHY_ESP32S31_USB is not set
 # CONFIG_SCSI is not set
 # CONFIG_EXT4_FS is not set
 # CONFIG_VFAT_FS is not set

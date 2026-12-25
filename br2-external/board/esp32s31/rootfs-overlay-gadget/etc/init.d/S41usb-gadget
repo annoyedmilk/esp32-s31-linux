@@ -1,0 +1,39 @@
+#!/bin/sh
+# SPDX-License-Identifier: MIT
+# Ethernet over the high-speed USB port (g_ether, linux-gadget.fragment).  The
+# board is 10.55.0.2 and gives the PC 10.55.0.1 with DHCP, so the PC needs no
+# setup.  Without router and dns options, the PC keeps its default route.
+
+IFACE=usb0
+CONF=/etc/udhcpd-$IFACE.conf
+PID=/var/run/udhcpd.$IFACE.pid
+
+case "$1" in
+start)
+	# The driver is built in: a board without this port has no usb0.
+	[ -d /sys/class/net/$IFACE ] || exit 0
+	[ -s $PID ] && kill -0 "$(cat $PID)" 2>/dev/null && exit 0
+	ip addr replace 10.55.0.2/24 dev $IFACE
+	ip link set $IFACE up
+	nft add element inet filter ap_dhcp "{ $IFACE }"
+	touch /var/run/udhcpd.$IFACE.leases
+	# This BusyBox writes no pidfile for udhcpd.
+	udhcpd -f $CONF </dev/null >/dev/null 2>&1 &
+	echo $! > $PID
+	;;
+stop)
+	[ -s $PID ] && kill "$(cat $PID)" 2>/dev/null
+	rm -f $PID
+	nft delete element inet filter ap_dhcp "{ $IFACE }" 2>/dev/null
+	ip link set $IFACE down 2>/dev/null
+	;;
+restart)
+	"$0" stop
+	"$0" start
+	;;
+*)
+	echo "usage: $0 start|stop|restart" >&2
+	exit 1
+	;;
+esac
+exit 0

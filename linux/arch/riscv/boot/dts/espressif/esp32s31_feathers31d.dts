@@ -8,6 +8,7 @@
 #define RGB_LED_GPIO 45
 #include "esp32s31.dtsi"
 #include "flashroot.dtsi"
+#include "usb-gadget.dtsi"
 
 / {
 	model = "Unexpected Maker FeatherS31[D]";

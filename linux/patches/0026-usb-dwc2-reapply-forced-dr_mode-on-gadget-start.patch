@@ -1,0 +1,23 @@
+From: local <local@localhost>
+Subject: [PATCH] usb: dwc2: reapply the forced dr_mode on gadget start
+
+In peripheral mode the clock is gated after probe and enabled again on
+udc_start. On ESP32-S31 this resets the core, which drops
+GUSBCFG.ForceDevMode, so the controller comes back in host mode and never
+enumerates. Reapply the forced mode after enabling the hardware.
+
+---
+--- a/drivers/usb/dwc2/gadget.c
++++ b/drivers/usb/dwc2/gadget.c
+@@ -4580,6 +4580,11 @@
+ 		ret = dwc2_lowlevel_hw_enable(hsotg);
+ 		if (ret)
+ 			goto err;
++		/*
++		 * Gating the clock in peripheral mode can reset the core and
++		 * lose GUSBCFG.ForceDevMode set at probe time; reapply it.
++		 */
++		dwc2_force_dr_mode(hsotg);
+ 	}
+ 
+ 	if (!IS_ERR_OR_NULL(hsotg->uphy))

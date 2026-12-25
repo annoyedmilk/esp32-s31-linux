@@ -71,7 +71,7 @@ stop)
 		pidof wpa_supplicant >/dev/null || break
 		sleep 1
 	done
-	nft flush set inet filter ap_dhcp 2>/dev/null
+	nft delete element inet filter ap_dhcp "{ $IFACE }" 2>/dev/null
 	nft flush set inet filter ap_route 2>/dev/null
 	nft delete table ip ap-nat 2>/dev/null
 	ip addr flush dev $IFACE 2>/dev/null

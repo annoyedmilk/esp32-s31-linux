@@ -1,0 +1,18 @@
+// SPDX-License-Identifier: GPL-2.0+
+/*
+ * The high-speed USB port as a USB device (g_ether, linux-gadget.fragment),
+ * for a port that cannot supply 5 V: the PC supplies it.
+ */
+&usb_phy {
+	esp,device-mode;
+	status = "okay";
+};
+
+&usb0 {
+	dr_mode = "peripheral";
+	/* 800 words of the FIFO RAM, which has 896. */
+	g-rx-fifo-size = <256>;
+	g-np-tx-fifo-size = <64>;
+	g-tx-fifo-size = <128 128 64 32 32 32 32 32>;
+	status = "okay";
+};

@@ -7,6 +7,7 @@
 /dts-v1/;
 #include "esp32s31.dtsi"
 #include "flashroot.dtsi"
+#include "usb-gadget.dtsi"
 
 / {
 	model = "Espressif ESP32-S31-WROOM";
