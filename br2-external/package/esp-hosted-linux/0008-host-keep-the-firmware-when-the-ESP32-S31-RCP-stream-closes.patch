@@ -10,8 +10,6 @@ lost.
 
 Keep the firmware incarnation on the ESP32-S31.  A Thread host resets
 the RCP with Spinel RESET when it opens the stream.
-
-Upstream: not sent
 ---
 --- a/host/esp_rcp.c
 +++ b/host/esp_rcp.c

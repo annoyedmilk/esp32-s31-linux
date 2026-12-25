@@ -3,8 +3,6 @@ Subject: [PATCH] main: count only the default parameters that are set
 
 parse_mode_config() counted parameters that main.conf does not set, so
 each start logged a false "Failed to set default system config".
-
-Upstream: not sent
 ---
 --- a/src/main.c
 +++ b/src/main.c

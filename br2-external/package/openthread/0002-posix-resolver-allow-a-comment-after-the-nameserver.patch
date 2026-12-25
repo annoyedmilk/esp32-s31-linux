@@ -6,8 +6,6 @@ The udhcpc script of BusyBox writes "nameserver 192.168.1.1 # wlan0",
 so inet_pton() fails, no upstream DNS server is found, and the DNS
 queries of the Thread devices get no answer.  Take the first word after
 "nameserver" as the address, as the C library does.
-
-Upstream: not sent
 ---
 --- a/src/posix/platform/resolver.cpp
 +++ b/src/posix/platform/resolver.cpp

@@ -5,8 +5,6 @@ esp_init_interface_layer() registers the transports of a table.  Add the
 shared-memory transport of the ESP32-S31 (linux/drivers/net/wireless/
 espressif/esp_hosted/esp_shm.c of esp32-s31-linux), built with
 ESP_BUILD_SHM.
-
-Upstream: not sent
 ---
 --- a/host/esp_transport.c
 +++ b/host/esp_transport.c

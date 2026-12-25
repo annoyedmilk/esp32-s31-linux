@@ -4,8 +4,6 @@ Subject: [PATCH] host: align the TX header in the headroom, do not copy the fram
 The header offset can be 12 to 15 bytes.  Pad it so that the header
 starts aligned, instead of copying each frame into a new skb.  This also
 does the work of ESP_IF_TX_CAP_INPLACE_UNALIGNED, with an aligned header.
-
-Upstream: not sent
 ---
 --- a/host/main.c
 +++ b/host/main.c

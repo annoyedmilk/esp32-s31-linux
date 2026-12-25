@@ -9,8 +9,6 @@ system_percpu_wq, the queue of schedule_delayed_work().
 ESP-Hosted 1.0.6.0.42 takes WQ_HIGHPRI from the RX queue, measured with
 SPI.  Keep it here: the throughput with the shared memory was measured
 with WQ_HIGHPRI.
-
-Upstream: not sent
 ---
 --- a/host/main.c
 +++ b/host/main.c

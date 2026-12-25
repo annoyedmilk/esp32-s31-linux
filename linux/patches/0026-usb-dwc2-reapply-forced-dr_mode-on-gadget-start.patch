@@ -5,7 +5,6 @@ In peripheral mode the clock is gated after probe and enabled again on
 udc_start. On ESP32-S31 this resets the core, which drops
 GUSBCFG.ForceDevMode, so the controller comes back in host mode and never
 enumerates. Reapply the forced mode after enabling the hardware.
-
 ---
 --- a/drivers/usb/dwc2/gadget.c
 +++ b/drivers/usb/dwc2/gadget.c

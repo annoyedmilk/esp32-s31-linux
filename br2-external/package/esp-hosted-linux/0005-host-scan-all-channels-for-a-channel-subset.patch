@@ -3,8 +3,6 @@ Subject: [PATCH] host: scan all channels for a channel subset
 
 The firmware scans one channel or all.  The OBSS scan asks for a subset:
 scan all, cfg80211 accepts the superset.
-
-Upstream: not sent
 ---
 --- a/host/esp_cmd.c
 +++ b/host/esp_cmd.c

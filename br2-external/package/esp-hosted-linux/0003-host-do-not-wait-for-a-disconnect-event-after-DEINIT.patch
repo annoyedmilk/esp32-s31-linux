@@ -3,8 +3,6 @@ Subject: [PATCH] host: do not wait for a disconnect event after DEINIT
 
 After DEINIT, the firmware drops its DISCONNECTED event.  The host waited
 5 s for it and then requested a firmware restart.
-
-Upstream: not sent
 ---
 --- a/host/esp_cmd.c
 +++ b/host/esp_cmd.c

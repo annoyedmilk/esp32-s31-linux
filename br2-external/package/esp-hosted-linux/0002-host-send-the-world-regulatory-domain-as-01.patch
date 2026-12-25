@@ -3,8 +3,6 @@ Subject: [PATCH] host: send the world regulatory domain as "01"
 
 ESP-IDF rejects the world domain "00" and names it "01".  Map it, so
 that SET_REG does not fail at each start.
-
-Upstream: not sent
 ---
 --- a/host/esp_cfg80211.c
 +++ b/host/esp_cfg80211.c

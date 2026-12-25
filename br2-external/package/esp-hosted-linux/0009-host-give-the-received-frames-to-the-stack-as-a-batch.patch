@@ -6,8 +6,6 @@ From process context, netif_rx() enables the bottom halves after each
 frame, so the NET_RX softirq runs once for each frame.  Use the batch of
 the GRO path for all transports: without gro_cells, it goes to
 netif_receive_skb_list() in one BH-disabled section.
-
-Upstream: not sent
 ---
 --- a/host/main.c
 +++ b/host/main.c

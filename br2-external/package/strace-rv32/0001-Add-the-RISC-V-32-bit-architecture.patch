@@ -3,8 +3,6 @@ Subject: [PATCH] configure: add the RISC-V 32-bit architecture
 
 strace knows only RV64.  Add the RV32 target.  The RV32 files include
 the RV64 files where the two are the same.
-
-Upstream: not sent
 ---
 diff --git a/configure.ac b/configure.ac
 --- a/configure.ac

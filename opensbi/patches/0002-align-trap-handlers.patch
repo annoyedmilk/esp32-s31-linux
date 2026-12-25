@@ -3,8 +3,6 @@ Subject: [PATCH] firmware: align the trap handlers to 64 bytes
 
 In CLIC mode, the mtvec BASE field is 64-byte aligned.  This also holds
 for _start_hang, the mtvec of the early boot.
-
-Upstream: not sent
 ---
 diff --git a/firmware/fw_base.S b/firmware/fw_base.S
 --- a/firmware/fw_base.S

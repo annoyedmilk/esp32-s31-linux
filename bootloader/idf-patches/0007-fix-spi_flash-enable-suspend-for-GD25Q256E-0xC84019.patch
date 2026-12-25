@@ -14,8 +14,6 @@ ESP32-S31 Zero has this chip.
 The chip needs tRS >= 100 us (DS-00526 Rev1.3, AC characteristics,
 note 3), so CONFIG_SPI_FLASH_SUSPEND_TRS_VAL_US must be at least 100;
 the default is 50.
-
-Upstream: none (not in master on 2026-11-17)
 ---
  components/spi_flash/spi_flash_chip_gd.c | 1 +
  1 file changed, 1 insertion(+)
