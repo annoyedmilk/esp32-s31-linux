@@ -5,9 +5,8 @@ its current form. It is for developers who know the RISC-V Linux kernel and
 want to understand this SoC. All facts are from chip revision v0.0 on the
 ESP32-S31-Korvo-1 board. JTAG measurements gave most of them, because
 Espressif does not publish a technical reference manual for this chip yet.
-The port has three builds: `esp32s31` for the ESP32-S31-WROOM-3-N16R16V
-module alone, `coreboard1` for the ESP32-S31-Function-CoreBoard-1, and
-`korvo1` for the Korvo-1. The two boards use that module.
+The section "The builds" tells how one source tree gives an image for each
+board. The numbers below are for 16 MB of flash and 16 MB of PSRAM.
 
 The ESP-IDF register headers (`components/soc/esp32s31/register/soc/`) are
 the best public reference for addresses and fields.
@@ -24,8 +23,8 @@ the best public reference for addresses and fields.
 | Cache maintenance | No Zicbom. A cache controller with a "sync engine" (MMIO). |
 | Interrupts | CLIC only. The standard `sie`/`sip` CSRs do not exist. |
 | Internal SRAM | 512 KiB at `0x2F000000`. The harts access it without the I-cache and the D-cache. |
-| PSRAM | 16 MiB octal, cached. The loader maps it at `0x50000000` with the MMU of the PSRAM controller. Linux uses it as RAM. An uncached alias is at `0xC0000000`. |
-| Flash | 16 MB NOR, mapped by the MMU of the flash controller |
+| PSRAM | 16 or 32 MiB octal, cached. The loader maps it at `0x50000000` with the MMU of the PSRAM controller. Linux uses it as RAM. An uncached alias is at `0xC0000000`. |
+| Flash | 16 or 32 MB NOR. The MMU of the flash controller maps the first 16 MB; the mailbox reads the rest (`shm_flash.c`). |
 
 ## Boot chain
 
@@ -35,11 +34,11 @@ ROM -> ESP-IDF 2nd stage -> loader (hart 0) -> OpenSBI (hart 1, M) -> Linux (har
 
 1. The ESP-IDF second-stage bootloader starts the loader application
    (`bootloader/main/`) on hart 0.
-2. The loader starts PSRAM, and on the Korvo-1 the LCD
-   (`board_korvo1.c`). It copies two flash partitions
-   to PSRAM and checks them: the kernel `Image` (size and CRC32 from a
-   manifest at the end of the kernel partition) and OpenSBI `fw_jump`. It
-   starts Wi-Fi, Bluetooth and the IEEE 802.15.4 RCP.
+2. The loader starts PSRAM. It copies OpenSBI `fw_jump`, the device tree
+   and the kernel `Image` from the flash to PSRAM, and checks the size and
+   the CRC32 of the kernel with a manifest at the end of its partition. On a
+   board with a panel, it starts the LCD (`display.c`). It starts Wi-Fi,
+   Bluetooth and the IEEE 802.15.4 RCP.
 3. The loader writes the D-cache back, sets the PMA of hart 1 for PSRAM and
    releases hart 1 at the OpenSBI entry. Then it locks hart 0 out of PSRAM
    and the DMA pool with PMP.
@@ -47,13 +46,10 @@ ROM -> ESP-IDF 2nd stage -> loader (hart 0) -> OpenSBI (hart 1, M) -> Linux (har
    firmware.
 5. OpenSBI sets up the CLIC, the timer, PMP, APM and the SBI extensions.
    Then it jumps to the kernel in S-mode.
-6. The kernel has a built-in DTB (`esp32s31.dts`,
-   `esp32s31_coreboard1.dts` or `esp32s31_korvo1.dts`). On the Korvo-1,
-   the root is the ext4 partition `/dev/mmcblk0p2` on the SD card, on the
-   Function-CoreBoard-1 p2 of the USB stick with the disk signature
-   `0x45533331` (`root=PARTUUID=45533331-02` and `rootwait`). On the
-   esp32s31 board, the root is the squashfs in the flash, with a UBIFS
-   overlay.
+6. The kernel takes its command line from the device tree, with the root:
+   `/dev/mmcblk0p2` (ext4) on a card, p2 of the USB stick with the disk
+   signature `0x45533331`, or the squashfs in the flash with a UBIFS overlay
+   (`rootfs/*.conf`).
 
 ### Memory map
 
@@ -64,6 +60,7 @@ ROM -> ESP-IDF 2nd stage -> loader (hart 0) -> OpenSBI (hart 1, M) -> Linux (har
 | `0x2F050000` | 52 KiB | Shared block: requests, flash mailbox, ESP-Hosted rings |
 | `0x2F079000` | 4 KiB | LCD DMA descriptor ring (Korvo-1) |
 | `0x50000000` | 14 MiB 480 KiB | Linux RAM, from the kernel image |
+| `0x50E70000` | 32 KiB | The device tree at boot, in the Linux RAM above |
 | `0x50E78000` | 32 KiB | Crash log (pstore, reserved, no-map); Linux writes it at `0xC0E78000` |
 | `0x50E80000` | 256 KiB | Heap of the radio firmware on hart 0 (reserved, no-map), see "Internal SRAM" |
 | `0x50EC0000` | 252 KiB | Linux RAM |
@@ -704,25 +701,31 @@ Linux sees a standard MTD device.
   shows 64 KiB erase blocks: UBIFS needs a logical erase block of at least
   15 KiB, and UBI takes 128 bytes of each block for its headers.
 
-## The three builds
+## The builds
 
-The three builds share one Buildroot base
-(`br2-external/board/esp32s31/defconfig/common.fragment`), and
-`scripts/mkdefconfigs.sh` merges it with the fragment of the root and the
-fragment of the board. The module alone has its root in the flash
-(`flashroot.fragment`). The Korvo-1 and the Function-CoreBoard-1 have it on
-a disk, the card or a USB stick (`diskroot.fragment`). A setting is in one
-fragment only: the merge fails when it is in two. Each build writes the
-defconfig of its board to `br2-external/configs/`, which git ignores.
+A build is a board (`boards/<board>.conf`) with a memory size
+(`memory/<size>.conf`). `scripts/matrix.sh` makes the list from these files
+for the Makefile, the scripts and the workflows, and `scripts/matrix.sh
+check` finds an error in them. The boards share four root file systems,
+each with its kernel: `flash`, `sd`, `panel` and `usb` (`rootfs/*.conf`).
+Only the loader, OpenSBI and the device tree differ between the boards of
+one root file system.
 
-A board is a file `boards/<board>.conf`: the Makefile, the scripts and the
-release workflow take the boards from there. It has the name of the board
-for the release texts, the root (`ROOT=flash` or `ROOT=disk`, which
-selects the root fragment and `bootloader/partitions-<root>root.csv`) and
-the name of its disk image. A new board also needs
-`bootloader/sdkconfig.defaults.<board>`, a `<board>.fragment` in
-`br2-external/board/esp32s31/defconfig/` with its kernel fragment and
-overlays, and a device tree.
+The device tree is not in the kernel. `scripts/build-dtb.sh` compiles it with
+the memory sizes and the command line of the conf files. It is in the
+`opensbi` partition at +0x30000. The loader copies it to `0x50E70000` and
+gives the address to OpenSBI in `a1`, which passes it to the kernel.
+
+A new board with a known root file system and memory size needs three things:
+`boards/<board>.conf`, a device tree, and a line in the table of README.md.
+A new panel also needs its timings in `bootloader/main/display.c`.
+
+`scripts/mkdefconfigs.sh` merges `defconfig/common.fragment` with the
+fragment of the root (`flashroot.fragment` or `diskroot.fragment`) and the
+fragment of the root file system. A setting is in one fragment only: the
+merge fails when it is in two. git ignores the defconfigs.
+
+This table shows the three boards that ran on hardware:
 
 | | Module alone | Function-CoreBoard-1 | Korvo-1 |
 | --- | --- | --- | --- |
@@ -797,7 +800,7 @@ boots or runs of each build on the Korvo-1.
 | Wi-Fi transport | `shared/esp32s31-hosted-shm.h` |
 | Bluetooth for Home Assistant | `tools/ble-ha/` (the proxy, Improv, an ATT server on the HCI user channel) |
 | The flash root | `bootloader/components/esp_hosted/shm_flash.c`, `linux/drivers/net/wireless/espressif/esp_hosted/esp_shm_flash.c` |
-| The boards | `boards/*.conf`, `bootloader/main/board_*.c`, `br2-external/board/esp32s31/defconfig/*.fragment` (each build merges them into `br2-external/configs/*_defconfig`) |
+| The boards | `boards/*.conf`, `memory/*.conf`, `rootfs/*.conf`, `scripts/matrix.sh`, `bootloader/main/board_*.c`, `br2-external/board/esp32s31/defconfig/*.fragment` (each build merges them into `br2-external/configs/*_defconfig`) |
 | Pins and GPIO | `linux/drivers/pinctrl/pinctrl-esp32s31.c` (also `/dev/esp32s31-gpiomem` and the GPIO interrupts) |
 | The pinctrl tool | `tools/pinctrl/esp32s31.c` (the registers of a pin), `tools/pinctrl/pinctrl.c` (the command line) |
 | Clocks and resets | `linux/drivers/clk/clk-esp32s31.c` |

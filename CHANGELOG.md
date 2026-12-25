@@ -2,6 +2,34 @@
 
 Each version, newest first. The update notes come first in each version.
 
+## v1.1.0
+
+- Update, all boards: write the new `flash.bin` with esptool 5.7.0. The names
+  of the files changed: take the file of your board from the table in the
+  README. The build of the module alone is now `esp32s31-n16r16`, and the
+  Waveshare ESP32-S31-Zero has its own builds.
+- Update, Korvo-1 and Function-CoreBoard-1: also write the disk image of this
+  release, `*-disk-panel.img.xz` or `*-disk-usb.img.xz`. This erases the
+  disk: copy your files first.
+- Update, module alone: the overlay keeps your changed files. If you changed
+  `/etc/inittab`, merge the new file from `/rom/etc/`: it has the login on
+  the native USB port.
+- Update, a board with 32 MB of flash: copy your files, then run
+  `esptool erase-flash` before you write `flash.bin`. This erases the overlay,
+  so that it can use the larger partition.
+- Update, build from source: the build needs `dtc`. `BOARD` takes the new
+  names (`make boards` lists them), and `make rootfs` builds the root that
+  several boards share.
+- New builds, not tested on hardware: the WROOM modules with 32 MB of flash
+  or 32 MB of PSRAM, the Waveshare ESP32-S31-Zero and
+  ESP32-S31-Touch-LCD-4.3C, the Unexpected Maker FeatherS31[D] and the WeAct
+  Studio ESP32-S31-A.
+- Linux uses all 32 MB of flash and all 32 MB of PSRAM.
+- The native USB port (USB Serial/JTAG) has the kernel log and a login, on
+  `ttyGS0`. The Korvo-1 and the Touch-LCD-4.3C use its pins for the panel.
+- The device tree is no longer in the kernel: `flash.bin` has the one of the
+  board. A change of it needs `make firmware`, but no new kernel.
+
 ## v1.0.0
 
 - Update, all boards: write the new `flash.bin` with esptool 5.7.0.
