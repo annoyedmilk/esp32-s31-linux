@@ -1,7 +1,7 @@
 #!/bin/sh
 # SPDX-License-Identifier: MIT
 # Start a DHCP client on eth0: the GMAC of the Function-CoreBoard-1, or a
-# USB Ethernet adapter of the Korvo-1, at boot or when mdev reports a new
+# USB Ethernet adapter on a panel board, at boot or when mdev reports a new
 # adapter (mdev.conf).  udhcpc -b goes to the background after its first
 # discover attempts and keeps trying, so without a link the boot waits only
 # for those attempts.  The default RX ring of stmmac (512 pages) would take

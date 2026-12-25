@@ -1,7 +1,7 @@
 #!/bin/sh
 # SPDX-License-Identifier: MIT
-# Print the touches on the LCD.  The GT1151 touch controller is on the I2C
-# bus, and the goodix driver polls it.  Stop with Ctrl-C.
+# Print the touches on the LCD.  The touch controller (GT1151 on the Korvo-1,
+# GT911 on the Touch-LCD-4.3C) is on the I2C bus.  Stop with Ctrl-C.
 
 dev=$(awk '/^N: Name="Goodix/ { found = 1 }
 	found && /^H: Handlers=/ {

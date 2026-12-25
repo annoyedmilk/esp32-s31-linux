@@ -5,6 +5,7 @@
 #   led.sh [RED GREEN BLUE]     each value is 0 to 255
 
 LED=/sys/class/leds/rgb:status
+[ -d $LED ] || { echo "no RGB LED on this board" >&2; exit 1; }
 
 color() {
 	echo "$1 $2 $3" > $LED/multi_intensity && echo 255 > $LED/brightness
