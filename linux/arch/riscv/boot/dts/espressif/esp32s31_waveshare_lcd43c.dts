@@ -2,8 +2,11 @@
 /*
  * Waveshare ESP32-S31-Touch-LCD-4.3C: 800x480 RGB panel with a GT911 touch
  * controller, microSD slot, USB 2.0 host port, RTC and a red LED.  Linux 7.3
- * has no driver for the QMI8658 and the BQ27220.  The codec, RS485 and CAN
- * need the I2S, UART1 and TWAI of the SoC, which have no node yet.
+ * has no driver for the motion sensor (QMI8658, 0x6b) and the battery gauge
+ * (BQ27220, 0x55).  The codec (ES8389, 0x20), RS485 (GPIO6, 7 and 61) and CAN
+ * (GPIO4 and 5) need the I2S, UART1 and TWAI of the SoC, which have no node
+ * yet.  Schematic: github.com/waveshareteam/ESP32-S31-Touch-LCD-4.3C, pins:
+ * github.com/waveshareteam/waveshare_boards.
  */
 /dts-v1/;
 #include "esp32s31.dtsi"
@@ -28,7 +31,7 @@
 	/* The LCD (loader), the card, the flash, GPIO41 and UART0. */
 	gpio-reserved-ranges = <8 29>, <40 2>, <43 3>, <58 2>;
 
-	/* GPIO56 low switches the power of the microSD slot on. */
+	/* GPIO56 low switches the power of the microSD slot on (a P-FET). */
 	sd-power-hog {
 		gpio-hog;
 		gpios = <56 GPIO_ACTIVE_LOW>;
@@ -67,7 +70,7 @@
 	status = "okay";
 };
 
-/* The host port gets its 5 V directly from the supply of the board. */
+/* The host port (J3) is on the 5 V rail of the board, without a switch. */
 &usb_phy { status = "okay"; };
 
 &usb0 {

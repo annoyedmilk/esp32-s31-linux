@@ -30,8 +30,9 @@
 
 /* The two panels use the same data and sync pins. */
 #if CONFIG_S31_LINUX_PANEL_WAVESHARE_LCD43C
+/* Waveshare uses 26 MHz (63 Hz).  16 MHz (39 Hz) loads the PSRAM less. */
 #define LCD_PCLK_HZ            16000000U
-#define LCD_DISP_GPIO          -1  /* a pull-up; GPIO38 is the audio clock */
+#define LCD_DISP_GPIO          -1  /* DISP has a pull-up; GPIO38 is the I2S LRCK */
 #define LCD_PORCHES \
     .hsync_pulse_width = 4,  .hsync_back_porch = 8,  .hsync_front_porch = 8, \
     .vsync_pulse_width = 4,  .vsync_back_porch = 8,  .vsync_front_porch = 8

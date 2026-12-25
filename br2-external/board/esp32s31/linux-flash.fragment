@@ -2,8 +2,8 @@
 # boards.  The root is the squashfs partition of the flash window, and
 # overlay-init puts the data partition over it.
 
-# No disk.  zram stays.  No GMAC to take a MAC address from
-# the eFuse (MTD selects NVMEM).
+# No disk.  zram stays.  No GMAC to take a MAC address from the eFuse (MTD
+# selects NVMEM).
 # CONFIG_NVMEM_ESP32S31_EFUSE is not set
 # CONFIG_MMC is not set
 # CONFIG_SCSI is not set
@@ -35,7 +35,7 @@ CONFIG_UBIFS_FS_ADVANCED_COMPR=y
 # CONFIG_UBIFS_FS_ZSTD is not set
 CONFIG_OVERLAY_FS=y
 
-# The FeatherS31[D]: the blue LED and the MAX17048 fuel gauge.
+# The FeatherS31[D]: the blue LED, and the MAX17048 fuel gauge on i2c-0.
 CONFIG_LEDS_GPIO=y
 CONFIG_IIO=y
 CONFIG_POWER_SUPPLY=y

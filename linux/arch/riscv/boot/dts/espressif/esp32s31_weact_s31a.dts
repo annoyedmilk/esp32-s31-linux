@@ -3,6 +3,8 @@
  * WeAct Studio ESP32-S31-A: a microSD slot, a WS2812 RGB LED on GPIO42, the
  * KEY button on GPIO43 and two Type-C ports: USB@FS is the native USB with
  * the console.  USB@HS cannot supply 5 V: it is a USB device, not a host.
+ * The LED has 5 V: it stays dark with a supply on the 3V3 pins only.
+ * Schematic: github.com/WeActStudio/WeActStudio.ESP32S31-A.
  */
 /dts-v1/;
 #define RGB_LED_GPIO 42
@@ -19,7 +21,7 @@
 	gpio-reserved-ranges = <20 15>, <41 2>, <58 2>;
 };
 
-/* The card-detect contact of the slot is on GND. */
+/* The card-detect contact of the slot is on GND, not on a pin. */
 &sdmmc0 {
 	non-removable;
 	status = "okay";

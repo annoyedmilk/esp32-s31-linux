@@ -1,8 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0+
 /*
  * Unexpected Maker FeatherS31[D]: a WS2812 RGB LED on GPIO45, a blue LED on
- * GPIO13, two I2C buses and a MAX17048 fuel gauge.  The pins are those of
- * its CircuitPython port; the schematic is not public.
+ * GPIO13, two I2C buses and a MAX17048 fuel gauge.  A switch connects the
+ * USB-C port to the high-speed USB (after power-up) or to the native USB: the
+ * button, or GPIO40 low for 100 ms, toggles it.  GPIO50 high selects the
+ * external antenna.  No driver uses the light sensor (GPIO43).
+ * Schematic, revision P3: github.com/UnexpectedMaker/um-series-d.
  */
 /dts-v1/;
 #define RGB_LED_GPIO 45
@@ -29,7 +32,7 @@
 	/* The SoC list and the RGB LED. */
 	gpio-reserved-ranges = <26 9>, <41 1>, <45 1>, <58 2>;
 
-	/* The second 3.3 V regulator, which feeds the RGB LED. */
+	/* The second 3.3 V regulator: the RGB LED and a STEMMA QT connector. */
 	ldo2-hog {
 		gpio-hog;
 		gpios = <44 GPIO_ACTIVE_HIGH>;
@@ -56,21 +59,26 @@
 	};
 };
 
-/* The Feather header: GPIO7 (SDA) and GPIO6 (SCL). */
+/*
+ * GPIO7 (SDA) and GPIO6 (SCL), with pull-ups of 10 kOhm on the board: the
+ * Feather header, a STEMMA QT connector and the fuel gauge.
+ */
 &i2c0 {
 	pinctrl-names = "default";
 	pinctrl-0 = <&i2c0_cfg>;
 	clock-frequency = <100000>;
 	status = "okay";
 
-	/* The bus of the fuel gauge is a guess: see i2cdetect -y 0 and 1. */
 	battery@36 {
 		compatible = "maxim,max17048";
 		reg = <0x36>;
 	};
 };
 
-/* The vertical STEMMA QT connector: GPIO16 (SDA) and GPIO15 (SCL). */
+/*
+ * GPIO16 (SDA) and GPIO15 (SCL): the STEMMA QT connector on the second
+ * regulator.  The board has no pull-ups for it.
+ */
 &i2c1 {
 	pinctrl-names = "default";
 	pinctrl-0 = <&i2c1_cfg>;

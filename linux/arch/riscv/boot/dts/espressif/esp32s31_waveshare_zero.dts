@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0+
 /*
  * Waveshare ESP32-S31-Zero: a WS2812 RGB LED on GPIO60, the BOOT button on
- * GPIO61 and one Type-C port, the native USB.  The 40-pin connector has the
- * pins for an RGB panel and a card, which are not on the board.
+ * GPIO61 and one Type-C port, the native USB.  The 40-pin connector is for an
+ * RGB panel with touch and a card, which are not on the board.  The
+ * high-speed USB is only on two test pads, so it stays off.
+ * Schematic: github.com/waveshareteam/ESP32-S31-Zero.
  */
 /dts-v1/;
 #define RGB_LED_GPIO 60
@@ -29,7 +31,7 @@
 	};
 };
 
-/* /dev/i2c-0 when "okay".  Add pull-ups of 4.7 kOhm to 3V3. */
+/* /dev/i2c-0 when "okay".  The board has no pull-ups: add 4.7 kOhm to 3V3. */
 &i2c0 {
 	pinctrl-names = "default";
 	pinctrl-0 = <&i2c0_cfg>;
