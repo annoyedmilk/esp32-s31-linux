@@ -1,0 +1,21 @@
+From: Marco Müller <hello@annoyedmilk.ch>
+Date: Fri, 25 Dec 2026 12:00:00 +0000
+Subject: [PATCH] fix(spi_flash): enable suspend for W25Q128JV (0xEF4018)
+
+The W25Q128JV (JEDEC ID EF 40 18) has program/erase suspend (75h) and
+resume (7Ah), with SUS at S15, as the W25Q64JV (EF 40 17), which is in the
+list of the driver.  Without SPI_FLASH_CHIP_CAP_SUSPEND, init_flash asserts
+at boot with CONFIG_SPI_FLASH_AUTO_SUSPEND.  The FeatherS31 has this chip.
+The driver needs CONFIG_SPI_FLASH_SUPPORT_WINBOND_CHIP.
+---
+diff --git a/components/spi_flash/spi_flash_chip_winbond.c b/components/spi_flash/spi_flash_chip_winbond.c
+--- a/components/spi_flash/spi_flash_chip_winbond.c
++++ b/components/spi_flash/spi_flash_chip_winbond.c
+@@ -179,6 +179,7 @@
+     switch (chip->chip_id) {
+     /* The flash listed here can support suspend */
+     case 0xEF4017:
++    case 0xEF4018:
+         caps_flags |= SPI_FLASH_CHIP_CAP_SUSPEND;
+         break;
+     default:

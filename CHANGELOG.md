@@ -36,6 +36,7 @@ Each version, newest first. The update notes come first in each version.
   tested it on the WeAct board.
 - The device tree is no longer in the kernel: `flash.bin` has the one of the
   board. A change of it needs `make firmware`, but no new kernel.
+- The loader supports the W25Q128JV flash of the FeatherS31[D].
 - The kernel log names the UART after the ESP32-S31, not the ESP32-S3.
 
 ## v1.0.0

@@ -60,5 +60,8 @@ CONFIG_COMPILER_OPTIMIZATION_SIZE=y
 CONFIG_SPI_FLASH_AUTO_SUSPEND=y
 # The GD25Q256E needs tRS >= 100 us (DS-00526 Rev1.3); the default is 50.
 CONFIG_SPI_FLASH_SUSPEND_TRS_VAL_US=100
+# The W25Q128JV of the FeatherS31.  A chip whose driver does not know its
+# suspend stops the loader at boot (idf-patches/0007 and 0022).
+CONFIG_SPI_FLASH_SUPPORT_WINBOND_CHIP=y
 # scripts/matrix.sh adds the settings of the build: the flash and PSRAM size,
 # the partition table, the second console and the panel.
