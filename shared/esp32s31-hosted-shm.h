@@ -50,12 +50,14 @@
 #define ESP_SHM_FLASH_ADDR_OFF	0x0c	/* in the window */
 #define ESP_SHM_FLASH_LEN_OFF	0x10
 #define ESP_SHM_FLASH_MAP_OFF	0x14	/* the window in the flash cache */
-/* A program is at most DATA_SIZE bytes in one sector; an erase is one BLOCK. */
+#define ESP_SHM_FLASH_MAP_SIZE_OFF	0x18	/* Linux reads the rest with READ */
+/* A program or read is at most DATA_SIZE bytes in one sector; an erase is one BLOCK. */
 #define ESP_SHM_FLASH_DATA	0x0800
 #define ESP_SHM_FLASH_DATA_SIZE	0x0800
 #define ESP_SHM_FLASH_SECTOR	0x1000
 #define ESP_SHM_FLASH_BLOCK	0x10000
 
+#define ESP_SHM_FLASH_READ	1
 #define ESP_SHM_FLASH_PROGRAM	2
 #define ESP_SHM_FLASH_ERASE	3
 

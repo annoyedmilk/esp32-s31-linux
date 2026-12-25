@@ -3,7 +3,8 @@
  * The flash window of the ESP32-S31 firmware, as an MTD device with the
  * partitions of the "flash" child node.  Linux cannot use the SPI flash
  * itself: hart 0 runs its code from it.  The firmware maps the window in the
- * flash cache, and Linux reads it there.  The firmware programs and erases
+ * flash cache, and Linux reads it there; it reads the part above the first
+ * 16 MiB of the flash through the mailbox.  The firmware programs and erases
  * the window for Linux, through the flash mailbox of the shared block
  * (esp32s31-hosted-shm.h).  Linux runs on while it does: the firmware uses
  * flash auto-suspend.  An erase block is 64 KiB, for UBI.
@@ -27,6 +28,7 @@
 struct esp_shm_flash {
 	struct mtd_info mtd;
 	void *window;			/* the window in the flash cache */
+	u32 map_size;			/* the rest is only in the mailbox */
 	void __iomem *mbox;		/* ESP_SHM_FLASH in the shared block */
 	void __iomem *data;		/* ESP_SHM_FLASH_DATA */
 	void __iomem *doorbell;
@@ -70,8 +72,21 @@ static int esp_shm_flash_read(struct mtd_info *mtd, loff_t from, size_t len,
 	struct esp_shm_flash *flash = container_of(mtd, struct esp_shm_flash, mtd);
 
 	guard(mutex)(&flash->lock);
-	memcpy(buf, flash->window + from, len);
-	*retlen = len;
+	if (from < flash->map_size) {
+		*retlen = min_t(u64, len, flash->map_size - from);
+		memcpy(buf, flash->window + from, *retlen);
+	}
+	while (*retlen < len) {
+		u32 pos = from + *retlen;
+		u32 n = min_t(size_t, len - *retlen,
+			      ESP_SHM_FLASH_DATA_SIZE - pos % ESP_SHM_FLASH_DATA_SIZE);
+		int ret = esp_shm_flash_cmd(flash, ESP_SHM_FLASH_READ, pos, NULL, n);
+
+		if (ret)
+			return ret;
+		memcpy_fromio(buf + *retlen, flash->data, n);
+		*retlen += n;
+	}
 	return 0;
 }
 
@@ -127,6 +142,7 @@ struct esp_shm_flash *esp_shm_flash_probe(struct device *dev, void __iomem *shm,
 {
 	u32 size = ioread32(shm + ESP_SHM_FLASH + ESP_SHM_FLASH_SIZE_OFF);
 	u32 map = ioread32(shm + ESP_SHM_FLASH + ESP_SHM_FLASH_MAP_OFF);
+	u32 map_size = ioread32(shm + ESP_SHM_FLASH + ESP_SHM_FLASH_MAP_SIZE_OFF);
 	struct device_node *np;
 	struct esp_shm_flash *flash;
 	struct mtd_info *mtd;
@@ -138,7 +154,8 @@ struct esp_shm_flash *esp_shm_flash_probe(struct device *dev, void __iomem *shm,
 	flash = kzalloc_obj(*flash);
 	if (!flash)
 		goto none;
-	flash->window = memremap(map, size, MEMREMAP_WB);
+	flash->map_size = map_size;
+	flash->window = memremap(map, map_size, MEMREMAP_WB);
 	if (!flash->window)
 		goto free;
 

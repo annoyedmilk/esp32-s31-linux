@@ -5,6 +5,8 @@
  * window is the "rootfs" and "data" partitions, which must be adjacent.
  *
  * Linux reads the window through the flash cache, where this file maps it.
+ * The cache reads only the first 16 MiB of the flash (ESP-IDF has more as an
+ * experiment): Linux reads the rest of the window through the mailbox.
  * It programs and erases through the mailbox.  With flash auto-suspend, the
  * cache stays on during a program or erase, and Linux runs on from PSRAM.
  * Each cache miss to the flash suspends the operation.  After the operation,
@@ -12,6 +14,7 @@
  * share the data cache.
  */
 
+#include <sys/param.h>
 #include "sdkconfig.h"
 #include "esp_err.h"
 #include "esp_flash.h"
@@ -26,6 +29,9 @@
 #include "esp32s31-hosted-shm.h"
 #include "shm_flash.h"
 #include "esp.h"
+
+/* The cache reads the flash with 24-bit addresses. */
+#define MAP_END 0x1000000U
 
 /* Without auto-suspend, a program or erase freezes the cache under Linux. */
 #if !CONFIG_SPI_FLASH_AUTO_SUSPEND
@@ -58,6 +64,8 @@ static esp_err_t flash_op(uint32_t cmd, uint32_t addr, uint32_t len)
 {
 	uint8_t *data = (uint8_t *)(ESP_SHM_ADDR + ESP_SHM_FLASH_DATA);
 
+	if (cmd == ESP_SHM_FLASH_READ)
+		return esp_flash_read(NULL, data, s_base + addr, len);
 	if (cmd == ESP_SHM_FLASH_PROGRAM)
 		return esp_flash_write(NULL, data, s_base + addr, len);
 	return esp_flash_erase_region(NULL, s_base + addr, len);
@@ -112,7 +120,8 @@ static bool flash_request_valid(uint32_t cmd, uint32_t addr, uint32_t len)
 		return false;
 	if (cmd == ESP_SHM_FLASH_ERASE)
 		return addr % ESP_SHM_FLASH_BLOCK == 0 && len == ESP_SHM_FLASH_BLOCK;
-	return cmd == ESP_SHM_FLASH_PROGRAM && len <= ESP_SHM_FLASH_DATA_SIZE &&
+	return (cmd == ESP_SHM_FLASH_PROGRAM || cmd == ESP_SHM_FLASH_READ) &&
+	       len <= ESP_SHM_FLASH_DATA_SIZE &&
 	       addr % ESP_SHM_FLASH_SECTOR + len <= ESP_SHM_FLASH_SECTOR;
 }
 
@@ -178,13 +187,16 @@ void shm_flash_init(void (*done)(void))
 							      S31_LINUX_PARTITION_SUBTYPE, "data");
 
 	const void *map = NULL;
+	uint32_t map_size = 0;
 	spi_flash_mmap_handle_t handle;
 
 	disable_bus_timeouts();
 	s_base = 0;
 	s_size = 0;
-	if (root && data && data->address == root->address + root->size &&
-	    spi_flash_mmap(root->address, root->size + data->size,
+	if (root && data && data->address == root->address + root->size)
+		map_size = MIN(root->size + data->size, MAP_END - root->address);
+	if (map_size &&
+	    spi_flash_mmap(root->address, map_size,
 			   SPI_FLASH_MMAP_DATA, &map, &handle) == ESP_OK) {
 		if (flash_task_start(done)) {
 			s_base = root->address;
@@ -192,9 +204,11 @@ void shm_flash_init(void (*done)(void))
 		} else {
 			spi_flash_munmap(handle);
 			map = NULL;
+			map_size = 0;
 		}
 	}
 	*flash_word(ESP_SHM_FLASH_MAP_OFF) = (uint32_t)map;
+	*flash_word(ESP_SHM_FLASH_MAP_SIZE_OFF) = map_size;
 	*flash_word(ESP_SHM_FLASH_SIZE_OFF) = s_size;
 }
 
