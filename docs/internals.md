@@ -1,13 +1,85 @@
-# ESP32-S31 internals for Linux developers
+# ESP32-S31 internals
 
 This document tells how Linux runs on the ESP32-S31, and why the port has its
 current form. It is for developers who know the RISC-V Linux kernel and want
-to understand this SoC. All facts are from chip revision v0.0 on the
-ESP32-S31-Korvo-1 board. JTAG measurements gave most of them, because the
-technical reference manual has no chapters yet for the parts that a kernel
-needs first (see "Official documents"). The section "The builds" tells how one
-source tree gives an image for each board. The numbers below are for 16 MB of
-flash and 16 MB of PSRAM, if the text does not say otherwise.
+to understand this SoC.
+
+The facts are from chip revision v0.0, most of them from JTAG measurements on
+the ESP32-S31-Korvo-1: the technical reference manual has no chapters yet for
+the parts that a kernel needs first. The numbers are for 16 MB of flash and
+16 MB of PSRAM, if the text does not say otherwise. A version after a number,
+as (v1.0.0), is the release that it was measured with.
+
+- The boards: [the builds](#the-builds), [add a board](#add-a-board),
+  [official documents](#official-documents)
+- The start: [the SoC](#the-soc-from-the-view-of-linux),
+  [boot chain and memory](#boot-chain),
+  [why Linux uses only hart 1](#why-linux-uses-only-hart-1)
+- The CPU: [interrupts](#interrupts-the-clic),
+  [cache and DMA](#cache-and-dma),
+  [the instruction cache](#the-instruction-cache),
+  [page blocks](#page-blocks), [the FPU](#the-fpu),
+  [the Zc extensions](#the-zc-extensions), [protection](#protection)
+- The devices: [radios](#radios), [USB](#usb),
+  [the flash root](#the-flash-root-without-a-card)
+- For reference: [silicon traps](#silicon-traps),
+  [how the numbers are measured](#how-the-numbers-are-measured),
+  [where to start reading](#where-to-start-reading)
+
+## The builds
+
+A board is one file, `boards/<board>.dts`: its device tree, with the settings
+of the build in a comment at the top. `boards/esp32s31.dts` explains the
+settings. Each memory size of a board is a build. `scripts/matrix.sh` makes
+the list for the Makefile, the scripts and the workflows, and
+`scripts/matrix.sh check` finds an error in the settings. The boards share
+four root file systems, each with its kernel: `flash`, `sd`, `panel` and `usb`
+(`rootfs/*.conf`). Only the loader, OpenSBI and the device tree differ between
+the boards of one root file system.
+
+The device tree is not in the kernel. `scripts/build-dtb.sh` compiles it with
+the memory sizes and the command line of the settings. It is in the
+`opensbi` partition at +0x30000. The loader copies it to `0x50E70000` and
+gives the address to OpenSBI in `a1`, which passes it to the kernel.
+
+`scripts/mkdefconfigs.sh` merges `defconfig/common.fragment` with the
+fragment of the root (`flashroot.fragment` or `diskroot.fragment`) and the
+fragment of the root file system. A setting is in one fragment only: the
+merge fails when it is in two. git ignores the defconfigs.
+
+The packages of each root file system are in [usage.md](usage.md), "The
+programs". The kernels differ as follows. `linux.config` is the config of
+`panel`; the other three add `linux-headless.fragment` and then their own
+fragment.
+
+| Root file system | Kernel |
+| --- | --- |
+| `flash` | The flash window as MTD, squashfs and UBIFS, USB as a device; no card |
+| `sd` | The card, USB as a device |
+| `panel` | The LCD, touch, the card, USB as a host with keyboards and Ethernet adapters, the RTC; the only kernel with modules |
+| `usb` | The USB stick, Gigabit Ethernet; no card |
+
+The disk boards have much space, and the flash has 8 MiB for the root. The
+base (`common.fragment`) keeps the network, security and Bluetooth stack the
+same on all boards.
+
+## Add a board
+
+1. Copy the file of a similar board in `boards/`, and change its settings and
+   its device tree. The build has the name of the file, with the memory size
+   after it when the board has more than one (`MEMORY`).
+2. Run `scripts/matrix.sh check`, and `scripts/matrix.sh readme`, which writes
+   the table in the two READMEs.
+3. Run `make build BOARD=<build>` and `make flash BOARD=<build>`.
+4. When it runs on hardware, add the memory size to `TESTED`.
+
+CI builds the new board without a change of the workflows. More is necessary
+only for hardware that no board has yet:
+
+- A chip needs its driver in the kernel fragment of the root file system
+  (`br2-external/board/esp32s31/linux-*.fragment`).
+- An RGB panel with other data pins or another size than 800x480 needs a
+  change of `bootloader/main/display.c`, `panel.dtsi` and the memory map.
 
 ## Official documents
 
@@ -114,46 +186,64 @@ kernel image has a different size: they have up to about 11.6 MiB. No board
 has CMA. The coherent DMA pool, the trap code and the ESP-Hosted rings are in
 the internal SRAM, not in the PSRAM.
 
-Of the MemTotal, after `echo 3 > /proc/sys/vm/drop_caches` at idle: 2364
-KiB free, 2316 KiB page cache, 2020 KiB slab, 1124 KiB process memory, 408
-KiB kernel stacks, 332 KiB page tables. zram took 2813 KiB of RAM for 3187
-KiB of swapped pages that compress to 1116 KiB: zsmalloc keeps a
-partly-filled page set for each of its size classes, and with few objects
-most of these sets are almost empty. Compaction did not change it. With
-zspages of at most 4 pages (`CONFIG_ZSMALLOC_CHAIN_SIZE`, 8 by default),
-zram used 1552 KiB for 2830 KiB, and MemAvailable at idle was 3288 KiB,
-not 2344 KiB; under a load of 2 MB of file data, 2642 KiB for 5538 KiB,
-not 3838 KiB for 5890 KiB (one run each). zram
-stays with lz4: the zstd backend adds 229 KiB to the Image of the Korvo-1,
-which is RAM that Linux never gets back. `vm.page-cluster` stays at 3 (8
-pages of swap readahead): with 0, a load that reads more pages than fit in
-RAM, in order, took about 25 % longer on the module and 50 % longer on the
-Korvo-1, and in a random order it was the same (v1.0.0).
+Of the MemTotal, after `echo 3 > /proc/sys/vm/drop_caches` at idle:
+
+| Part | KiB |
+| --- | --- |
+| Free | 2364 |
+| Page cache | 2316 |
+| Slab | 2020 |
+| Process memory | 1124 |
+| Kernel stacks | 408 |
+| Page tables | 332 |
+
+### zram
+
+- **The size classes.** zsmalloc keeps a partly-filled page set for each of
+  its size classes. With few objects, most of these sets are almost empty, and
+  compaction does not change it: zram took 2813 KiB of RAM for 3187 KiB of
+  swapped pages that compress to 1116 KiB. Thus the port uses zspages of at
+  most 4 pages (`CONFIG_ZSMALLOC_CHAIN_SIZE`, 8 by default). One run each:
+
+  | | 8 pages | 4 pages |
+  | --- | --- | --- |
+  | RAM of zram, at idle | 2813 KiB for 3187 KiB | 1552 KiB for 2830 KiB |
+  | MemAvailable, at idle | 2344 KiB | 3288 KiB |
+  | RAM of zram, with 2 MB of file data | 3838 KiB for 5890 KiB | 2642 KiB for 5538 KiB |
+
+- **lz4, not zstd.** The zstd backend adds 229 KiB to the Image of the
+  Korvo-1, which is RAM that Linux never gets back.
+- **`vm.page-cluster` stays at 3** (8 pages of swap readahead). With 0, a load
+  that reads more pages than fit in RAM, in order, took about 25 % longer on
+  the module and 50 % longer on the Korvo-1. In a random order it was the same
+  (v1.0.0).
 
 ### The crash log
 
-The PSRAM keeps its data over a software reset: a pattern written
-through the uncached alias was still there after `reboot`, and the
-pstore records were there after a panic reboot and after a reboot of the
-soft watchdog. The reset button and the
-RTS line of the console bridge (a power-on reset, `rst:0x1`) clear it:
-the words came back with bits lost. Nothing in the boot chain tests or
-clears the PSRAM (`CONFIG_SPIRAM_MEMTEST` is off). The reset of OpenSBI
-(`LP_SYS_SW_RST`) does not write the D-cache back, so a record in a dirty
-line would be lost. Thus ramoops writes through the uncached alias: the
-device tree reserves `0x50E78000` (32 KiB, no-map) and gives ramoops
-`0xC0E78000`, with a console record of 16 KiB and one panic record of
-16 KiB: with 8 KiB, the header and the 8 KiB log did not fit, and the
-last line was cut. Each software reboot keeps the console record, so
-`S11pstore` copies the records to `crash/` on p1 of the disk, or
-`/root/crash/` with the root in the flash, only when there is a panic
-record or the console record ends with the reboot of the soft watchdog; then it
-removes them. After the boot, the consoles take only warnings
-(`S99banner.sh`), so after a hang of user space the console record has
-the warnings and `softdog: Initiating system reboot`, not the full log.
-`softdog.soft_panic=1` would make a hang a panic, with a full panic
-record and the red LED, but 10 s later; the boards keep 0. The LED shows
-red at a panic only since the WS2812 driver sets it without sleeping.
+- **The PSRAM keeps its data over a software reset.** A pattern written
+  through the uncached alias was still there after `reboot`, and the pstore
+  records were there after a panic reboot and after a reboot of the soft
+  watchdog. Nothing in the boot chain tests or clears the PSRAM
+  (`CONFIG_SPIRAM_MEMTEST` is off).
+- **A power-on reset clears it** (`rst:0x1`): the reset button and the RTS
+  line of the console bridge. The words came back with bits lost.
+- **The records are uncached.** The reset of OpenSBI (`LP_SYS_SW_RST`) does
+  not write the D-cache back, so a record in a dirty line would be lost. The
+  device tree reserves `0x50E78000` (32 KiB, no-map) and gives ramoops the
+  uncached alias `0xC0E78000`.
+- **The sizes.** The console record has 16 KiB, and the one panic record
+  16 KiB: with 8 KiB, the header and the 8 KiB log did not fit, and the last
+  line was cut.
+- **The copy.** Each software reboot keeps the console record. So `S11pstore`
+  copies the records only when there is a panic record, or when the console
+  record ends with the reboot of the soft watchdog. They go to `crash/` on p1
+  of the disk, or to `/root/crash/` with the root in the flash. Then it
+  removes them.
+- **After a hang of user space**, the console record has the warnings and
+  `softdog: Initiating system reboot`, not the full log: after the boot, the
+  consoles take only warnings (`S99banner.sh`). `softdog.soft_panic=1` would
+  make a hang a panic, with a full panic record and the red LED, but 10 s
+  later; the boards keep 0.
 
 ### Internal SRAM
 
@@ -168,17 +258,19 @@ numbers change with the firmware):
 | LCD descriptor ring and reserved blocks | 8 KiB |
 | ESP-IDF heap in HP SRAM | 210 KiB |
 
-The loader is built with `-Os`, and without the light-sleep code of Wi-Fi
-in IRAM: the static part is 156 KiB without the RCP, and was 165 KiB
-before (v0.8.1). The heap also has 32 KiB of LP SRAM, and 256 KiB of PSRAM
-at `0x50E80000`, which the loader adds with the capabilities of
-`esp_psram`: no DMA, no internal memory. An allocation goes there when the
-internal heap is full, or when it asks for `MALLOC_CAP_SPIRAM`. Of the
-controllers, Bluetooth takes the most: 42 KiB of code in SRAM and 61 KiB
-of heap (v0.4.0). The RCP takes 49 KiB of the internal heap: 70 KiB are
-free when hart 1 starts, 117 KiB without the RCP (v0.8.1: 100 KiB). With
-32 dynamic Wi-Fi buffers in each direction, the minimum was 35.9 KiB
-during iperf3 with a BLE scan and a BR/EDR inquiry (v0.4.0).
+- **The loader** is built with `-Os`, and without the light-sleep code of
+  Wi-Fi in IRAM. Without the RCP, its static part is 156 KiB.
+- **The heap** also has 32 KiB of LP SRAM, and 256 KiB of PSRAM at
+  `0x50E80000`, which the loader adds with the capabilities of `esp_psram`: no
+  DMA, no internal memory. An allocation goes there when the internal heap is
+  full, or when it asks for `MALLOC_CAP_SPIRAM`.
+- **Bluetooth** takes the most of the controllers: 42 KiB of code in SRAM and
+  61 KiB of heap (v0.4.0).
+- **The RCP** takes 49 KiB of the internal heap: 70 KiB are free when hart 1
+  starts, and 117 KiB without the RCP.
+- **The minimum** of the free heap was 35.9 KiB, with 32 dynamic Wi-Fi buffers
+  in each direction, during iperf3 with a BLE scan and a BR/EDR inquiry
+  (v0.4.0).
 
 ## Why Linux uses only hart 1
 
@@ -383,7 +475,7 @@ A measurement on hart 1 also agrees (below). The ESP-IDF option
   in SRAM did not slow the Wi-Fi of hart 0 (iperf3 RX 35.0 against 34.6
   Mbit/s with the same loop in PSRAM).
 - **The trap code in SRAM** (`CONFIG_RISCV_TRAP_SRAM`, `patches/0018`). The
-  entry, irqentry, noinstr and cpuidle text (4.6 KiB) is linked for the
+  entry, irqentry, noinstr and cpuidle text (3.1 KiB) is linked for the
   virtual address `0xFFC00000` (the last PGD entry) and loaded in the image
   before `.text`. `setup_vm()` copies it to `0x2F04E000` with the MMU off
   and maps it in `early_pg_dir`; `setup_vm_final()` maps it in
@@ -509,6 +601,8 @@ transport for a host on the same chip, so the two sides use the frames of
 the USB transport in shared SRAM. The layout is in
 `shared/esp32s31-hosted-shm.h`, which the loader and the driver include.
 
+### The transport
+
 - Two byte rings in SRAM at `0x2F050000`: 16 KiB to the firmware and 32 KiB
   to Linux. Each record is a 32-bit length and one ESP-Hosted frame. Each
   ring has one producer and one consumer, so no lock is necessary. The harts
@@ -528,8 +622,8 @@ the USB transport in shared SRAM. The layout is in
 - Linux writes a frame into the ring in `ndo_start_xmit`, and uses a worker
   only when the ring is full. When 64 frames wait, it stops the net queue.
   At full iperf3 TCP load, Linux has almost no idle time: the copy from
-  SRAM, the RX worker and the network stack use the hart. The release
-  notes give the throughput of each release.
+  SRAM, the RX worker and the network stack use the hart.
+  [usage.md](usage.md#wi-fi) has the throughput.
 - The host driver pads the payload header (offset 12 to 15 bytes) so that
   the header starts aligned in the headroom
   (`br2-external/package/esp-hosted-linux/0007-*`).
@@ -544,6 +638,9 @@ the USB transport in shared SRAM. The layout is in
   1.0.6.0.42, ESP-Hosted has such a GRO batch for SPI: the patch uses it
   without `gro_cells`. That version also takes `WQ_HIGHPRI` from the RX
   queue; `0001-*` keeps it, because all these numbers are with it.
+
+### A restart of the firmware
+
 - A restart of the firmware also restarts Linux. Thus when the host driver
   asks for a firmware reset (`reset_target`) or a transport recovery, the
   transport only asks the firmware for its boot event again, and the new
@@ -560,6 +657,9 @@ the USB transport in shared SRAM. The layout is in
   event loop. The host waited 5 s for such a disconnect event and then asked
   for a firmware restart. A patch of the host driver stops that wait when
   `DEINIT` succeeds (`br2-external/package/esp-hosted-linux/0003-*`).
+
+### Bluetooth and Thread
+
 - The loader starts Bluetooth and the IEEE 802.15.4 RCP before hart 1, as
   Wi-Fi: a radio start can access the flash. Linux then asks for the same
   services (`esp32_shm.radio_service=bt+154`), which changes nothing.
@@ -588,6 +688,9 @@ the USB transport in shared SRAM. The layout is in
 - The Bluetooth controller reports "BR/EDR Not Supported" in its LMP
   features, although it has BR/EDR. A host patch clears the bit
   (`0006-*`).
+
+### The Wi-Fi libraries, WPA3
+
 - The ESP-Hosted Wi-Fi libraries need `rom.patch` of ESP-Hosted in ESP-IDF.
   Without it, the ROM handles the received EAPOL frames, and the 4-way
   handshake fails. `scripts/patch-esp-idf.sh` applies it as a local
@@ -747,53 +850,6 @@ Linux sees a standard MTD device.
 - **The erase block.** The flash erases 4 KiB sectors, but the MTD device
   shows 64 KiB erase blocks: UBIFS needs a logical erase block of at least
   15 KiB, and UBI takes 128 bytes of each block for its headers.
-
-## The builds
-
-A board is one file, `boards/<board>.dts`: its device tree, with the settings
-of the build in a comment at the top. `boards/esp32s31.dts` explains the
-settings. Each memory size of a board is a build. `scripts/matrix.sh` makes
-the list for the Makefile, the scripts and the workflows, and
-`scripts/matrix.sh check` finds an error in the settings. The boards share
-four root file systems, each with its kernel: `flash`, `sd`, `panel` and `usb`
-(`rootfs/*.conf`). Only the loader, OpenSBI and the device tree differ between
-the boards of one root file system.
-
-The device tree is not in the kernel. `scripts/build-dtb.sh` compiles it with
-the memory sizes and the command line of the settings. It is in the
-`opensbi` partition at +0x30000. The loader copies it to `0x50E70000` and
-gives the address to OpenSBI in `a1`, which passes it to the kernel.
-
-For a new board, copy the file of a similar one, change it, and run
-`scripts/matrix.sh readme`, which writes the table in the two READMEs. CI
-builds the new board without a change of the workflows. More is necessary only
-for hardware that no board has yet:
-
-- A chip needs its driver in the kernel fragment of the root file system
-  (`br2-external/board/esp32s31/linux-*.fragment`).
-- An RGB panel with other data pins or another size than 800x480 needs a
-  change of `bootloader/main/display.c`, `panel.dtsi` and the memory map.
-
-`scripts/mkdefconfigs.sh` merges `defconfig/common.fragment` with the
-fragment of the root (`flashroot.fragment` or `diskroot.fragment`) and the
-fragment of the root file system. A setting is in one fragment only: the
-merge fails when it is in two. git ignores the defconfigs.
-
-The packages of each root file system are in [usage.md](usage.md), "The
-programs". The kernels differ as follows. `linux.config` is the config of
-`panel`; the other three add `linux-headless.fragment` and then their own
-fragment.
-
-| Root file system | Kernel |
-| --- | --- |
-| `flash` | The flash window as MTD, squashfs and UBIFS, USB as a device; no card |
-| `sd` | The card, USB as a device |
-| `panel` | The LCD, touch, the card, USB as a host with keyboards and Ethernet adapters, the RTC; the only kernel with modules |
-| `usb` | The USB stick, Gigabit Ethernet; no card |
-
-The disk boards have much space, and the flash has 8 MiB for the root. The
-base (`common.fragment`) keeps the network, security and Bluetooth stack the
-same on all boards.
 
 ## Silicon traps
 
