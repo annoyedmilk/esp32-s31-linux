@@ -114,7 +114,7 @@ ${disk_step}$last. Open a terminal on the same port at 115200 baud and push rese
    You are root.
 
 Wi-Fi, SSH and all other steps:
-https://github.com/annoyedmilk/esp32-s31-linux/blob/$version/README.md
+https://github.com/annoyedmilk/esp32-s31-linux/blob/$version/docs/usage.md
 
 flash.bin is the full image.  The other files are its parts, for
 "write-flash @flash_args".  The licence texts and the sources are in

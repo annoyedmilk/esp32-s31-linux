@@ -128,30 +128,30 @@ TXT
 	fi
 }
 
-# The table of the boards for the README $1, one row for each board.
+# The table of the boards for the README $1, one row for each board.  A check
+# mark is for a board that ran on hardware.
 table() {
 	for DTS in boards/*.dts; do
 		(
 			board=$(basename "$DTS" .dts)
-			names=$(builds | awk -v b="$board" '$2 == b { printf "%s`%s`", s, $1; s = ", " }')
 			load "$(builds | awk -v b="$board" '$2 == b { print $1; exit }')"
-			root=flash
-			[ "$ROOT" = flash ] || root="\`disk-$ROOTFS\` on a $DISK_TEXT"
-			terminal=$(echo "$CONSOLE" | sed 's/ /, /g; s/uart/UART/; s/usb/native USB/; s/lcd/LCD/')
-			tested=$(echo "${TESTED:-no}" | sed '/^no$/!{ y/nr/NR/; s/ /, /g; }')
-			echo "| $TITLE | $names | $root | $terminal | $tested |"
+			[ "$BUILD" = "$board" ] || board=$board-SIZE
+			terminal=UART
+			[ "${CONSOLE%% *}" != usb ] || terminal=USB
+			[ "$LCD" = 0 ] || terminal="$terminal, LCD"
+			echo "| $TITLE${TESTED:+ ✅} | \`$board\` | ${DISK_TEXT:-flash} | $terminal |"
 		)
 	done | case $1 in
 	README.md)
-		echo '| Board | Build | Root | Terminal | Tested |'
-		echo '| --- | --- | --- | --- | --- |'
+		echo '| Board | Build | Linux is on | Log in over |'
+		echo '| --- | --- | --- | --- |'
 		cat
 		;;
 	*)
-		echo '| 开发板 | 构建 | 根文件系统 | 终端 | 已测试 |'
-		echo '| --- | --- | --- | --- | --- |'
-		sed 's/ modules |/ 模组 |/; s/| flash |/| Flash |/; s/native USB/原生 USB/; s/| no |$/| 否 |/
-			s/ on a microSD card/（microSD 卡）/; s/ on a USB stick/（U 盘）/'
+		echo '| 开发板 | 构建 | Linux 位于 | 登录方式 |'
+		echo '| --- | --- | --- | --- |'
+		sed 's/ modules / 模组 /; s/| flash |/| Flash |/
+			s/| microSD card |/| microSD 卡 |/; s/| USB stick |/| U 盘 |/'
 		;;
 	esac
 }

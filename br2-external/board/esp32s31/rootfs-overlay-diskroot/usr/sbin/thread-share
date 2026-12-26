@@ -27,7 +27,7 @@ pidof ot-daemon >/dev/null || { echo "thread-share: no ot-daemon; run thread-sta
 # ot-ctl ends its lines with CR LF.
 case "$($CTL state | tr -d '\r' | head -1)" in
 leader | router | child) ;;
-*) echo "thread-share: no Thread network; form one first (README)" >&2; exit 1 ;;
+*) echo "thread-share: no Thread network; form one first (docs/usage.md)" >&2; exit 1 ;;
 esac
 
 # Thread TAP: 8 digits and their Verhoeff check digit.

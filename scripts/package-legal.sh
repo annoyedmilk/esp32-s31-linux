@@ -99,7 +99,7 @@ of the same release has the sources.
   BSD-3-Clause (see its header).  A patch has the licence of the software
   that it changes.
 
-To install a changed image, build it from repo/ (README.md) and flash it
+To install a changed image, build it from repo/ (docs/building.md) and flash it
 with the commands of FLASH.txt.  The images do not use secure boot or flash
 encryption, so the chip takes any image.
 TXT

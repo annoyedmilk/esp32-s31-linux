@@ -12,7 +12,7 @@ ROOTFS=flash
 # CONSOLE: uart, usb (the native USB Serial/JTAG) and lcd.  All get the kernel
 # log and a login.  The first is the main one: the boot scripts write to it.
 CONSOLE="uart usb"
-# TESTED: the sizes that ran on hardware.
+# TESTED: the sizes that ran on hardware: a check mark in the README.
 TESTED="n16r16"
 # Only for some boards: PORT_NOTE (feathers31d.dts) and PANEL_* (korvo1.dts).
 */

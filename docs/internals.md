@@ -52,7 +52,7 @@ ROM -> ESP-IDF 2nd stage -> loader (hart 0) -> OpenSBI (hart 1, M) -> Linux (har
 
 1. The ESP-IDF second-stage bootloader starts the loader application
    (`bootloader/main/`) on hart 0.
-2. The loader starts PSRAM. It copies OpenSBI `fw_jump`, the device tree
+2. The loader starts PSRAM. It copies OpenSBI 1.9 (`fw_jump`), the device tree
    and the kernel `Image` from the flash to PSRAM, and checks the size and
    the CRC32 of the kernel with a manifest at the end of its partition. On a
    board with a panel, it starts the LCD (`display.c`). It starts Wi-Fi,
@@ -110,7 +110,7 @@ debugfs, so there is no `memblock/reserved`):
 Since v0.11.0, the crash log takes 32 KiB more (below).
 
 The boards without a panel have the frame buffer area as RAM, and their
-kernel image has a different size: the README gives their MemTotal. No board
+kernel image has a different size: they have up to about 11.6 MiB. No board
 has CMA. The coherent DMA pool, the trap code and the ESP-Hosted rings are in
 the internal SRAM, not in the PSRAM.
 
@@ -779,7 +779,7 @@ fragment of the root (`flashroot.fragment` or `diskroot.fragment`) and the
 fragment of the root file system. A setting is in one fragment only: the
 merge fails when it is in two. git ignores the defconfigs.
 
-The packages of each root file system are in the README, "Userspace". The
+The packages of each root file system are in [usage.md](usage.md), "The programs". The
 kernels differ as follows. `linux.config` is the config of `panel`; the other
 three add `linux-headless.fragment` and then their own fragment.
 
@@ -823,7 +823,7 @@ same on all boards.
 
 ## How the numbers are measured
 
-The numbers in this file, the README and the changelog come from three
+The numbers in this file, usage.md and the changelog come from three
 boots or runs of each build on the Korvo-1.
 
 - **iperf3:** `iperf3 -c HOST -t 30` (TX) and `-R` (RX) to a Mac on
