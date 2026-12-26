@@ -131,6 +131,7 @@ Zero 的 USB-C 口是芯片的 USB Serial/JTAG，不能用于以太网。
 `/usr/share/examples/ble-scan.sh 10` 扫描 10 秒。`ble-ha`
 （`/etc/default/ble-ha`）为 Home Assistant 提供蓝牙 LE。它运行时，
 `bluetoothctl` 不能使用。`bluetoothd` 运行时，它不会启动。
+
 - `/usr/share/examples/ha-bluetooth.sh HA_ADDRESS` 使开发板成为蓝牙代理，
   通过 TCP 端口 6053 上的 ESPHome API 工作，之后每次开机也会启动。该 API
   没有加密：防火墙只接受来自 `BT_PROXY_ALLOW` 中主机的连接。
@@ -148,6 +149,7 @@ Zero 的 USB-C 口是芯片的 USB Serial/JTAG，不能用于以太网。
 `ot-ctl ifconfig up` 和 `ot-ctl thread start` 组建网络。`ot-ctl state`
 显示状态，`ot-ctl dataset active -x` 打印数据集。Thread 设备通过 NAT64
 （192.168.255.0/24）访问 IPv4 主机。把数据集交给设备的方法：
+
 - chip-tool：`chip-tool pairing code-thread 1 hex:DATASET SETUPCODE`。
   在 Linux PC 上，
   `sysctl -w net.ipv6.conf.IFACE.accept_ra_rt_info_max_plen=64` 提供到

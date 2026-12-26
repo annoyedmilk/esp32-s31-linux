@@ -779,9 +779,10 @@ fragment of the root (`flashroot.fragment` or `diskroot.fragment`) and the
 fragment of the root file system. A setting is in one fragment only: the
 merge fails when it is in two. git ignores the defconfigs.
 
-The packages of each root file system are in [usage.md](usage.md), "The programs". The
-kernels differ as follows. `linux.config` is the config of `panel`; the other
-three add `linux-headless.fragment` and then their own fragment.
+The packages of each root file system are in [usage.md](usage.md), "The
+programs". The kernels differ as follows. `linux.config` is the config of
+`panel`; the other three add `linux-headless.fragment` and then their own
+fragment.
 
 | Root file system | Kernel |
 | --- | --- |
