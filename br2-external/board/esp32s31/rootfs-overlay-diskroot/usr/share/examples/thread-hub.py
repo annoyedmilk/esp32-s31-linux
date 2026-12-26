@@ -20,7 +20,8 @@ with open(log, "a") as f:
         except UnicodeError:
             text = binascii.hexlify(data).decode()
         line = "{:04d}-{:02d}-{:02d} {:02d}:{:02d}:{:02d} {} {}".format(
-            *(time.localtime()[:6] + (sender, text)))
+            *(time.localtime()[:6] + (sender, text))
+        )
         print(line)
         f.write(line + "\n")
         f.flush()

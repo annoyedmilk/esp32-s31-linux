@@ -49,7 +49,8 @@ make monitor BOARD=korvo1 SERIAL_PORT=/dev/cu.usbserial-XXXX
   `rfc2217://localhost:2217` 用作该脚本和 `make monitor` 的端口。开发板只在
   RTS 脉冲时复位，脚本会打印从复位到启动横幅的时间。烧录前请停止该服务。
 - `local-overlay/` 中的文件会放入所有构建的根目录。git 忽略这些文件。
-- `make lint` 检查 shell 脚本、defconfig 片段和工具。`make kernel-check`
+- `make lint` 检查 shell 脚本、Python 文件、defconfig 片段和工具
+  （需要 `shellcheck` 和 `ruff`）。`make kernel-check`
   把内核补丁应用到原始源码树上，`make patch-check` 对 ESP-Hosted、OpenSBI 和
   ESP-IDF 的补丁做同样的检查。在 Linux 上，`make kernel-compile BOARD=...` 用
   `riscv64-linux-gnu-gcc` 编译内核，只需几分钟。它们不需要 ESP-IDF，CI 在每次

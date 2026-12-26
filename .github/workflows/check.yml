@@ -28,8 +28,10 @@ jobs:
         id: matrix
         run: echo "rootfs=$(scripts/matrix.sh rootfs)" >> "$GITHUB_OUTPUT"
 
-      - name: Install shellcheck
-        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends shellcheck
+      - name: Install shellcheck and ruff
+        run: |
+          sudo apt-get update && sudo apt-get install -y --no-install-recommends shellcheck
+          pipx install ruff==0.16.9
 
       - name: Check the scripts, the fragments and the tools
         run: make lint

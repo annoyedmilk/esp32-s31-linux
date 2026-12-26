@@ -131,7 +131,7 @@ endif
 	@git submodule status --recursive
 
 # The checks of CI for each push.  They need no ESP-IDF and no long build.
-lint: ## check the scripts, the fragments and the tools (needs shellcheck)
+lint: ## check the scripts, the fragments and the tools (needs shellcheck, ruff)
 	@scripts/lint.sh
 
 ports: ## list the connected serial devices
