@@ -60,7 +60,7 @@ BR_VOLUME ?= esp32s31-br
 BR_VOLUME_SIZE ?= 60G
 # With 8G on an 8 GB Mac, macOS swapped during a build.
 BR_MEMORY ?= 6G
-# The disk images, copied from the Buildroot output.
+# The disk image, copied from the Buildroot output.
 BR_OUT := $(ROOTFS_DIR)/buildroot
 # GCC needs approximately 1 GB for each job: with more jobs, OOM killed cc1plus.
 BR_JOBS ?= 5

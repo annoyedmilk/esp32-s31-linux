@@ -4,17 +4,16 @@ Each version, newest first. The update notes come first in each version.
 
 ## v1.1.0
 
-- Update, all boards: write the new `flash.bin` with esptool 5.7.0. The names
-  of the files changed: take the file of your board from the table in the
-  README. The build of the module alone is now `esp32s31-n16r16`, and the
-  Waveshare ESP32-S31-Zero has its own builds.
-- Update, Korvo-1 and Function-CoreBoard-1: also write the disk image of this
-  release, `*-disk-panel.img.xz` or `*-disk-usb.img.xz`. This erases the
-  disk: copy your files first.
-- Update, module alone: the overlay keeps your changed files. If you changed
+- Update, all boards: a release now has one zip for each board, with
+  `flash.bin`, the disk image if the board needs one, and the steps in
+  `INSTALL.txt`. The builds have new names: take yours from the table in the
+  README. The module alone is now `esp32s31-n16r16`, and the Waveshare
+  ESP32-S31-Zero has its own builds. Write `flash.bin` with esptool 5.7.0.
+- Update, Korvo-1 and Function-CoreBoard-1: also write the new disk image.
+  This erases the disk: copy your files first.
+- Update, module alone: your changed files stay. If you changed
   `/etc/inittab`, merge the new file from `/rom/etc/`: it has the login on
-  the native USB port. The kernel partition is 128 KB larger and starts
-  earlier; the root and your files stay where they are.
+  the native USB port.
 - Update, a board with 32 MB of flash: copy your files, then run
   `esptool erase-flash` before you write `flash.bin`. This erases the overlay,
   so that it can use the larger partition.
@@ -25,14 +24,14 @@ Each version, newest first. The update notes come first in each version.
   or 32 MB of PSRAM, the Waveshare ESP32-S31-Zero and
   ESP32-S31-Touch-LCD-4.3C, the Unexpected Maker FeatherS31[D] and the WeAct
   Studio ESP32-S31-A.
-- Each board is one file, `boards/*.dts`: the device tree with the settings of
-  the build. `docs/internals.md` tells how to add a board.
 - Linux uses all 32 MB of flash and all 32 MB of PSRAM.
 - The native USB port (USB Serial/JTAG) has the kernel log and a login, on
   `ttyGS0`. The Korvo-1 and the Touch-LCD-4.3C use its pins for the panel.
 - Ethernet to a PC over one USB cable, on the high-speed port of the module
   alone, the FeatherS31[D] and the WeAct board: the board is `10.55.0.2`, and
   the PC gets its address with DHCP. By Jeronimo Garcia (bechampion).
+- Each board is one file, `boards/*.dts`: the device tree with the settings of
+  the build. `docs/internals.md` tells how to add a board.
 - The device tree is no longer in the kernel: `flash.bin` has the one of the
   board. A change of it needs `make firmware`, but no new kernel.
 - The loader supports the W25Q128JV flash of the FeatherS31[D].

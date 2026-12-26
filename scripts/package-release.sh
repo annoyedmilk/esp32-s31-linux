@@ -2,28 +2,17 @@
 # SPDX-License-Identifier: MIT
 # Package a build for a release, after "make build" for the same board:
 #
-#   scripts/package-release.sh flash v0.1.0 korvo1    the flash bundle
-#   scripts/package-release.sh disk v0.1.0 panel      the disk image of a
-#       root file system with a disk, which all of its boards share
+#   scripts/package-release.sh zip v0.1.0 korvo1    the zip of a board:
+#       flash.bin, INSTALL.txt and, with the root on a disk, disk.img.xz
+#   scripts/package-release.sh disk panel           only compress the disk
+#       image of a root file system, as build/rootfs/panel/disk.img.xz: the
+#       release workflow does this once for all of its boards
 #
 # Output in build/release/, with SHA256SUMS of all files there.
 set -eu
 
 cd "$(dirname "$0")/.."
-usage="usage: $0 flash VERSION BUILD | disk VERSION ROOTFS"
-what=${1:?$usage}
-version=${2:?$usage}
-name=${3:?$usage}
-out=build/release
-mkdir -p "$out"
-
-# The checksums of all packages in build/release, also of other builds.
-sums() {
-	(cd "$out" && rm -f SHA256SUMS &&
-		set -- * &&
-		{ sha256sum "$@" 2>/dev/null || shasum -a 256 "$@"; } > SHA256SUMS)
-	ls -l "$out"
-}
+usage="usage: $0 zip VERSION BUILD | disk ROOTFS"
 
 # The root keeps the files of local-overlay/, which can be keys, until make
 # rootfs-clean; post-build.sh marks such a build.
@@ -34,26 +23,33 @@ no_local_files() {
 	fi
 }
 
-case $what in
+# The firmware jobs of the workflow get disk.img.xz without its source.
+pack_disk() {
+	no_local_files "$1"
+	image=build/rootfs/$1/buildroot/sdcard.img
+	[ ! -f "$image" ] || xz -T0 -9 -c "$image" > "build/rootfs/$1/disk.img.xz"
+	[ -f "build/rootfs/$1/disk.img.xz" ] || { echo "missing $image: build first" >&2; exit 1; }
+}
+
+case ${1:-} in
 disk)
-	no_local_files "$name"
-	xz -T0 -9 -c "build/rootfs/$name/buildroot/sdcard.img" \
-		> "$out/esp32s31-linux-$version-disk-$name.img.xz"
-	sums
+	pack_disk "${2:?$usage}"
 	exit
 	;;
-flash) ;;
+zip) ;;
 *)
 	echo "$usage" >&2
 	exit 2
 	;;
 esac
 
-settings=$(scripts/matrix.sh env "$name")
+version=${2:?$usage}
+settings=$(scripts/matrix.sh env "${3:?$usage}")
 eval "$settings"
 no_local_files "$ROOTFS"
+out=build/release
 name=esp32s31-linux-$version-$BUILD
-stage=$out/$name-flash
+stage=$out/$name
 esptool=${ESPTOOL:-python3 -m esptool}
 esptool_version=$(cat bootloader/esptool.version)
 have=$($esptool version 2>/dev/null | tail -1)
@@ -62,35 +58,30 @@ if [ "$have" != "$esptool_version" ]; then
 	exit 1
 fi
 
-rm -rf "$stage"
+# The regions of "make flash".  An error stops here, before the first output.
+args=$(scripts/flash-args.sh "$BUILD")
+[ "$ROOT" = flash ] || pack_disk "$ROOTFS"
+
+rm -rf "$stage" "$stage.zip"
 mkdir -p "$stage"
 
-# The flash regions, from the same list as "make flash".
-args=$(scripts/flash-args.sh "$BUILD")
-flash_args=
+# One image for offset 0.
 # shellcheck disable=SC2086
-set -- $args
-while [ $# -ge 2 ]; do
-	cp "$2" "$stage/"
-	flash_args="$flash_args $1 $(basename "$2")"
-	shift 2
-done
-echo "$flash_args" | sed 's/^ //' > "$stage/flash_args"
+$esptool --chip esp32s31 merge-bin -o "$stage/flash.bin" $args
 
-# One image for offset 0, for the simplest flash command.
-flash_files=$(cat "$stage/flash_args")
-(cd "$stage" && $esptool --chip esp32s31 merge-bin -o flash.bin $flash_files)
-
-# The first steps, as the quick start of the README.
 disk_step=
 last=3
+update="Write the new flash.bin as in step 2.  Your files and settings stay."
 if [ "$ROOT" = disk ]; then
+	cp "build/rootfs/$ROOTFS/disk.img.xz" "$stage/"
 	last=4
-	disk_step="3. Write the disk image to a $DISK_TEXT, for example with Etcher
-   (https://etcher.io/).  All data on it is lost.  Then put it into the
-   board.  With dd:
-     xz -dc esp32s31-linux-$version-disk-$ROOTFS.img.xz | sudo dd of=/dev/sdX bs=4M conv=fsync
+	disk_step="3. Write disk.img.xz to a $DISK_TEXT with Etcher (https://etcher.io/),
+   which opens the file as it is.  This erases the $DISK_TEXT.  Then put it
+   into the board.  On Linux, also with dd:
+     xz -dc disk.img.xz | sudo dd of=/dev/sdX bs=4M conv=fsync
 "
+	update="Write flash.bin and disk.img.xz of the same release.  The disk image erases
+your files and settings: copy them first."
 fi
 # The port with the main console: the first one of CONSOLE.
 port="UART port"
@@ -103,25 +94,35 @@ community=
 This build is not tested on hardware.  Please report how it runs:
 https://github.com/annoyedmilk/esp32-s31-linux/issues
 "
-cat > "$stage/FLASH.txt" <<TXT
+cat > "$stage/INSTALL.txt" <<TXT
 ESP32-S31 Linux $version for the $TITLE
 (${FLASH_MB} MB of flash, ${PSRAM_MB} MB of PSRAM)
 $community
+Install
+-------
 1. Install the tested esptool:  pip install "esptool==$esptool_version"
 2. Connect the $port of the board and flash:
 ${port_note}     esptool --chip esp32s31 -p PORT -b 921600 write-flash 0x0 flash.bin
 ${disk_step}$last. Open a terminal on the same port at 115200 baud and push reset.
    You are root.
 
+Update
+------
+$update
+Read the update notes first:
+https://github.com/annoyedmilk/esp32-s31-linux/releases/tag/$version
+
+More
+----
 Wi-Fi, SSH and all other steps:
 https://github.com/annoyedmilk/esp32-s31-linux/blob/$version/docs/usage.md
-
-flash.bin is the full image.  The other files are its parts, for
-"write-flash @flash_args".  The licence texts and the sources are in
-esp32s31-linux-$version-licenses.tar.xz and
+Licence texts and sources: esp32s31-linux-$version-licenses.tar.xz and
 esp32s31-linux-$version-sources.tar of the same release.
 TXT
 
-(cd "$out" && zip -qr "$name-flash.zip" "$name-flash")
+(cd "$out" && zip -qr "$name.zip" "$name")
 rm -rf "$stage"
-sums
+# The checksums of all zips, also of other builds.
+(cd "$out" && set -- *.zip &&
+	{ sha256sum "$@" 2>/dev/null || shasum -a 256 "$@"; } > SHA256SUMS)
+ls -l "$out"

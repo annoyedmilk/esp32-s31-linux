@@ -30,19 +30,19 @@ modules do not work.
 
 ## Quick start
 
-1. Download `*-<build>-flash.zip` for your board from the newest
+1. Download the zip of your build, `*-<build>.zip`, from the newest
    [release](https://github.com/annoyedmilk/esp32-s31-linux/releases) and
-   unpack it.
+   unpack it. All files for your board are in it.
 2. Install the flash tool: `pip install "esptool==5.7.0"`
-3. Connect the board and flash it (`FLASH.txt` in the zip names the port):
+3. Connect the board and flash it (`INSTALL.txt` in the zip names the port):
 
    ```sh
    esptool --chip esp32s31 -p PORT -b 921600 write-flash 0x0 flash.bin
    ```
 
-4. Only for a microSD card or a USB stick: download the disk image that
-   `FLASH.txt` names, write it with [Etcher](https://etcher.io/), and put the
-   disk into the board.
+4. Only with a `disk.img.xz` in the zip: write it to the microSD card or the
+   USB stick with [Etcher](https://etcher.io/), and put the disk into the
+   board.
 5. Open a terminal on the same port at 115200 baud and push reset. You are
    root.
 

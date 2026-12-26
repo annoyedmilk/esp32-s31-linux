@@ -100,7 +100,7 @@ of the same release has the sources.
   that it changes.
 
 To install a changed image, build it from repo/ (docs/building.md) and flash it
-with the commands of FLASH.txt.  The images do not use secure boot or flash
+with the commands of INSTALL.txt.  The images do not use secure boot or flash
 encryption, so the chip takes any image.
 TXT
 }

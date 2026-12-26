@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0+
 /* build
 # The settings of the build, as shell variables (scripts/matrix.sh).
-# TITLE: the board, in the README and in FLASH.txt of a release.
+# TITLE: the board, in the README and in INSTALL.txt of a release.
 TITLE="ESP32-S31-WROOM modules"
 # MEMORY: the sizes, 16 or 32 MB of flash (n) and PSRAM (r).  Each one is a
 # build.  With one size, the build has the name of this file; else the size

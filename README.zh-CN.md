@@ -32,16 +32,16 @@ SIZE 是模组的存储容量：`n16r16` 表示 16 MB Flash 和 16 MB PSRAM。
 ## 快速开始
 
 1. 从最新的[发布版本](https://github.com/annoyedmilk/esp32-s31-linux/releases)
-   下载对应开发板的 `*-<build>-flash.zip` 并解压。
+   下载对应构建的 `*-<build>.zip` 并解压，其中有该开发板所需的全部文件。
 2. 安装烧录工具：`pip install "esptool==5.7.0"`
-3. 连接开发板并烧录（zip 中的 `FLASH.txt` 说明使用哪个端口）：
+3. 连接开发板并烧录（zip 中的 `INSTALL.txt` 说明使用哪个端口）：
 
    ```sh
    esptool --chip esp32s31 -p PORT -b 921600 write-flash 0x0 flash.bin
    ```
 
-4. 仅用于 microSD 卡或 U 盘：下载 `FLASH.txt` 中指明的磁盘镜像，
-   用 [Etcher](https://etcher.io/) 写入，然后将磁盘插入开发板。
+4. 仅当 zip 中有 `disk.img.xz` 时：用 [Etcher](https://etcher.io/) 将其写入
+   microSD 卡或 U 盘，然后将磁盘插入开发板。
 5. 在同一端口打开终端，波特率 115200，按复位键，即以 root 身份登录。
 
 下一步：[连接 Wi-Fi](docs/usage.zh-CN.md#wi-fi) 和

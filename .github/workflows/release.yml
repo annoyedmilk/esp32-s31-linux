@@ -85,25 +85,18 @@ jobs:
       - name: Build
         run: make rootfs ROOTFS=${{ matrix.rootfs }}
 
-      # Image, linux.size, rootfs.squashfs and the headers of the device trees.
+      - name: Compress the disk image
+        if: hashFiles(format('build/rootfs/{0}/buildroot/sdcard.img', matrix.rootfs)) != ''
+        run: scripts/package-release.sh disk ${{ matrix.rootfs }}
+
+      # Image, linux.size, the headers of the device trees, and rootfs.squashfs
+      # or disk.img.xz.
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: rootfs-${{ matrix.rootfs }}
           path: |
             build/rootfs/${{ matrix.rootfs }}
             !build/rootfs/${{ matrix.rootfs }}/buildroot
-
-      - name: Package the disk image
-        if: hashFiles(format('build/rootfs/{0}/buildroot/sdcard.img', matrix.rootfs)) != ''
-        run: |
-          scripts/package-release.sh disk "$ESP32S31_VERSION" ${{ matrix.rootfs }}
-          rm build/release/SHA256SUMS
-
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: hashFiles('build/release/*') != ''
-        with:
-          name: esp32s31-linux-disk-${{ matrix.rootfs }}
-          path: build/release/*
 
       - name: Collect the licences and the sources
         run: scripts/package-legal.sh rootfs ${{ matrix.rootfs }}
@@ -160,7 +153,7 @@ jobs:
       - name: Package
         run: |
           python=$(ls -d ~/.espressif/python_env/*/bin/python | tail -1)
-          ESPTOOL="$python -m esptool" scripts/package-release.sh flash "$ESP32S31_VERSION" ${{ matrix.build }}
+          ESPTOOL="$python -m esptool" scripts/package-release.sh zip "$ESP32S31_VERSION" ${{ matrix.build }}
           rm build/release/SHA256SUMS
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

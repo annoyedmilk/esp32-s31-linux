@@ -5,7 +5,7 @@ MEMORY="n16r16"
 ROOTFS=flash
 # UART0 is on the header.
 CONSOLE="usb uart"
-# PORT_NOTE: a step before the board has the first port, for FLASH.txt.
+# PORT_NOTE: a step before the board has the first port, for INSTALL.txt.
 PORT_NOTE="Push the USB button of the board after power-up: the pink LED goes off."
 TESTED=""
 */
