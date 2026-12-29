@@ -1,0 +1,38 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Daniel Nejezchleb <dnn861@gmail.com>
+Date: Thu, 17 Dec 2026 10:56:22 +0100
+Subject: [PATCH] fix(ieee802154): hold critical section across tx_init in
+ transmit_at
+
+ieee802154_transmit_at() entered the critical section only after
+tx_init(), the PTI/ED duration setup and ieee802154_set_state() had
+already run. The ISR, which takes the same spinlock, could preempt that
+sequence and observe or modify a partially configured TX state.
+
+Enter the critical section before tx_init(), matching what
+ieee802154_transmit_internal() already does.
+
+Upstream: cbde8b0545d (master)
+---
+ components/ieee802154/driver/esp_ieee802154_dev.c | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/components/ieee802154/driver/esp_ieee802154_dev.c b/components/ieee802154/driver/esp_ieee802154_dev.c
+index 35ab64a836d..ab36fc8a40c 100644
+--- a/components/ieee802154/driver/esp_ieee802154_dev.c
++++ b/components/ieee802154/driver/esp_ieee802154_dev.c
+@@ -1047,13 +1047,13 @@ esp_err_t ieee802154_transmit(const uint8_t *frame, bool cca)
+ esp_err_t ieee802154_transmit_at(const uint8_t *frame, bool cca, uint32_t time)
+ {
+     IEEE802154_RF_ENABLE();
++    ieee802154_enter_critical();
+     tx_init(frame);
+     IEEE802154_SET_TXRX_PTI(IEEE802154_SCENE_TX_AT);
+     if (cca) {
+         ieee802154_ll_set_ed_duration(CCA_DETECTION_TIME);
+     }
+     ieee802154_set_state(cca ? IEEE802154_STATE_TX_CCA : IEEE802154_STATE_TX);
+-    ieee802154_enter_critical();
+     ieee802154_etm_set_event_task(IEEE802154_ETM_CHANNEL0, ETM_EVENT_TIMER0_OVERFLOW, cca ? ETM_TASK_ED_TRIG_TX : ETM_TASK_TX_START);
+     ieee802154_timer0_fire_at(time - (cca ? IEEE802154_ED_TRIG_TX_RAMPUP_TIME_US : IEEE802154_TX_RAMPUP_TIME_US));
+     ieee802154_exit_critical();
