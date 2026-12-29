@@ -36,6 +36,9 @@ Each version, newest first. The update notes come first in each version.
   board. A change of it needs `make firmware`, but no new kernel.
 - Linux 7.3.11, with security fixes for TCP, ICMP and overlayfs, and a fix
   for Bluetooth.
+- Buildroot with new security updates of its stable branch: BlueZ 5.88
+  and vim 9.2.1563. The Korvo-1 and the Function-CoreBoard-1 no longer have
+  `gatttool`, which BlueZ removed: use the `gatt` menu of `bluetoothctl`.
 - ESP-Hosted 1.0.6.0.45: Wi-Fi can connect again after a local disconnect,
   WPA3 uses the SAE method that Linux selects, and a scan of some channels
   scans only these.
