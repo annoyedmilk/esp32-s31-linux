@@ -85,9 +85,11 @@ jobs:
       - name: Build
         run: make rootfs ROOTFS=${{ matrix.rootfs }}
 
+      # Not with hashFiles(): it reads the whole image and has a limit of 120 s.
       - name: Compress the disk image
-        if: hashFiles(format('build/rootfs/{0}/buildroot/sdcard.img', matrix.rootfs)) != ''
-        run: scripts/package-release.sh disk ${{ matrix.rootfs }}
+        run: |
+          image=build/rootfs/${{ matrix.rootfs }}/buildroot/sdcard.img
+          [ ! -f "$image" ] || scripts/package-release.sh disk ${{ matrix.rootfs }}
 
       # Image, linux.size, the headers of the device trees, and rootfs.squashfs
       # or disk.img.xz.
