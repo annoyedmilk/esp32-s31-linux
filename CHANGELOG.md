@@ -57,6 +57,8 @@ Each version, newest first. The update notes come first in each version.
 
 ### Fixed
 
+- The RGB LED can no longer show a wrong color because of a fault in the chip (RMT-897
+  in the errata of Espressif).
 - The loader supports the W25Q128JV flash of the FeatherS31[D].
 - The two cores can no longer block each other in the L1 D-cache. The loader now
   avoids the arbiter mode that has this fault in the chip.

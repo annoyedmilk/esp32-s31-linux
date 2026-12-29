@@ -35,6 +35,7 @@
 #define RMT_CONF0_TX_START		BIT(0)
 #define RMT_CONF0_MEM_RD_RST		BIT(1)
 #define RMT_CONF0_APB_MEM_RST		BIT(2)
+#define RMT_CONF0_MEM_TX_WRAP_EN	BIT(4)
 #define RMT_CONF0_IDLE_OUT_EN		BIT(6)
 #define RMT_CONF0_DIV_CNT		GENMASK(15, 8)
 #define RMT_CONF0_MEM_SIZE		GENMASK(19, 16)
@@ -186,9 +187,13 @@ static int esp32s31_ws2812_probe(struct platform_device *pdev)
 	writel(readl(priv->base + RMT_SYS_CONF) | RMT_SYS_APB_FIFO_MASK,
 	       priv->base + RMT_SYS_CONF);
 
-	/* Channel 0: one RAM block, no carrier, output low when idle. */
+	/*
+	 * Channel 0: one RAM block, no carrier, output low when idle.  Without
+	 * wrap mode, a false "memory empty" can end a frame (erratum RMT-897).
+	 */
 	writel(FIELD_PREP(RMT_CONF0_DIV_CNT, div) |
-	       FIELD_PREP(RMT_CONF0_MEM_SIZE, 1) | RMT_CONF0_IDLE_OUT_EN,
+	       FIELD_PREP(RMT_CONF0_MEM_SIZE, 1) | RMT_CONF0_MEM_TX_WRAP_EN |
+	       RMT_CONF0_IDLE_OUT_EN,
 	       priv->base + RMT_CH0_CONF0);
 
 	/* The LED can keep a color from before a reset. */

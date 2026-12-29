@@ -99,7 +99,7 @@ a pre-release. Where it has no chapter yet, use the register headers of ESP-IDF.
 | Document | What it has for this port |
 | --- | --- |
 | [Technical reference manual](https://documentation.espressif.com/esp32-s31_technical_reference_manual_en.pdf), pre-release v0.2 | The memory map, UART, I2C, RMT, USB Serial/JTAG, LCD_CAM, GDMA, timers and watchdogs. Not there yet: the CPU, the interrupt matrix, reset and clock, the GPIO matrix, permission control, USB OTG, Ethernet and SD/MMC |
-| [Chip datasheet](https://documentation.espressif.com/esp32-s31_datasheet_en.pdf), [errata](https://documentation.espressif.com/esp-chip-errata/en/latest/esp32s31/index.html) | The caches, the pins; two errata for v0.0, which don't concern this port |
+| [Chip datasheet](https://documentation.espressif.com/esp32-s31_datasheet_en.pdf), [errata](https://documentation.espressif.com/esp-chip-errata/en/latest/esp32s31/index.html) | The caches, the pins; the errata of v0.0 (v0.5 of the document lists eight). Only RMT-897 concerns this port, and the LED driver avoids it |
 | Module datasheets: [WROOM-1](https://documentation.espressif.com/esp32-s31-wroom-1_wroom-1u_datasheet_en.pdf), [WROOM-3](https://documentation.espressif.com/esp32-s31-wroom-3_wroom-3u_datasheet_en.pdf) | The memory sizes and the pads |
 | [Hardware design guidelines](https://documentation.espressif.com/esp-hardware-design-guidelines/en/latest/esp32s31/index.html) | The strapping pins, the flash, the supplies |
 | ESP-IDF, `components/soc/esp32s31/register/soc/` | The registers and fields of all blocks, including those that the manual doesn't have yet |
@@ -1059,6 +1059,7 @@ in a way that you can't explain, look here first.
 | `cliccfg` layout | Not the layout in the ESP-IDF header. See "Interrupts: the CLIC". |
 | PMP entries overlap | Fault, even for a short time during an update. |
 | PMA entries overlap | No fault. The entry with the lowest index is used. |
+| RMT without wrap mode | A false "memory empty" can end a transmission early, without an error (RMT-897). Turn on `RMT_MEM_TX_WRAP_EN`. |
 | FPU `EXT_ILL` | Can't identify FLW/FSW. |
 | GPIO33/34 | LCD data pins and also the USB Serial/JTAG pins. |
 | Flash program or erase | Freezes the cache of the two harts. Use auto-suspend. |
