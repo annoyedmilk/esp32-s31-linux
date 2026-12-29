@@ -20,10 +20,10 @@ Each version, newest first. The update notes come first in each version.
 - Update, build from source: the build needs `dtc`. `BOARD` takes the new
   names (`make boards` lists them), and `make rootfs` builds the root that
   several boards share.
+- New build for the WeAct Studio ESP32-S31-A.
 - New builds, not tested on hardware: the WROOM modules with 32 MB of flash
   or 32 MB of PSRAM, the Waveshare ESP32-S31-Zero and
-  ESP32-S31-Touch-LCD-4.3C, the Unexpected Maker FeatherS31[D] and the WeAct
-  Studio ESP32-S31-A.
+  ESP32-S31-Touch-LCD-4.3C, and the Unexpected Maker FeatherS31[D].
 - A build for the browser emulator of Espressif, `esp32s31-emulator`: Linux
   without a board, but slow and without Bluetooth.
 - Linux uses all 32 MB of flash and all 32 MB of PSRAM.
