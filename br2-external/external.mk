@@ -25,6 +25,9 @@ LIBGPIOD2_CONF_OPTS += -Dbindings-glib=disabled
 # Without OpenSSL, iperf3 does not load libcrypto at each start.
 IPERF3_CONF_OPTS += --without-openssl
 
+# Without a name, vim stores the host name of the build container.
+VIM_CONF_OPTS += --with-compiledby=buildroot
+
 # nftables is GPL-2.0 only and readline GPL-3.0; the last option wins.
 # Only nft -i goes; the scripts call nft with one command each time.
 NFTABLES_CONF_OPTS += --without-cli
