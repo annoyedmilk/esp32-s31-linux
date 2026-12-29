@@ -61,7 +61,7 @@ ESP32-S31，载入 `esp32s31-emulator` 的 `flash.bin`。启动可能需要 10 �
 
 所有开发板都有 Wi-Fi、蓝牙、SSH、防火墙、WireGuard、GPIO 工具和
 Home Assistant 蓝牙代理。内存取决于模组：16 MB PSRAM 时，Linux 有
-10 到 12 MiB 内存。没有音频和摄像头驱动。
+10 到 12 MiB 内存。
 
 ## 文档
 

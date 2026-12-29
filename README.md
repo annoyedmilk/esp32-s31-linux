@@ -63,7 +63,7 @@ Next: [connect to Wi-Fi](docs/usage.md#wi-fi) and [SSH](docs/usage.md#ssh).
 
 All boards have Wi-Fi, Bluetooth, SSH, a firewall, WireGuard, GPIO tools, and
 a Bluetooth proxy for Home Assistant. The RAM depends on the module: with
-16 MB of PSRAM, Linux has 10 to 12 MiB. There is no audio or camera driver.
+16 MB of PSRAM, Linux has 10 to 12 MiB.
 
 ## Documentation
 
