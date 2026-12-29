@@ -97,7 +97,6 @@ def pulse_reset(ser: serial.Serial) -> None:
 def reset_board(ser: serial.Serial, args: argparse.Namespace, log: BinaryIO) -> None:
     reset_port = args.reset_port or args.port
     log.write(f"reset_pulse={reset_port}\n".encode())
-    log.flush()
     if reset_port == args.port:
         pulse_reset(ser)
         return
@@ -116,12 +115,10 @@ def raw_stdin(interactive: bool) -> Iterator[int | None]:
     try:
         tty.setraw(fd)
         sys.stderr.write("console connected; press Ctrl-] to exit\r\n")
-        sys.stderr.flush()
         yield fd
     finally:
         termios.tcsetattr(fd, termios.TCSADRAIN, old)
         sys.stderr.write("\r\nconsole disconnected\n")
-        sys.stderr.flush()
 
 
 def forward_serial(ser: serial.Serial, log: BinaryIO) -> bytes:
@@ -130,7 +127,6 @@ def forward_serial(ser: serial.Serial, log: BinaryIO) -> bytes:
     sys.stdout.buffer.write(data)
     sys.stdout.buffer.flush()
     log.write(data)
-    log.flush()
     return data
 
 
@@ -274,12 +270,12 @@ def main() -> int:
     deadline = time.monotonic() + args.timeout
 
     print(f"log={path}")
-    with open(path, "wb") as log:
+    # Without a buffer: the log is complete also after a kill.
+    with open(path, "wb", buffering=0) as log:
         log.write(
             f"port={args.port} reset_port={args.reset_port or args.port} "
             f"baud={args.baud} timeout={args.timeout}\n".encode()
         )
-        log.flush()
         try:
             code = run(args, log, deadline)
         except serial.SerialException as exc:
