@@ -1,0 +1,39 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: gaoxiaojie <gaoxiaojie@espressif.com>
+Date: Wed, 2 Dec 2026 13:13:39 +0800
+Subject: [PATCH] fix(cache): keep the ESP32-S31 L1 D-cache arbiter on strategy
+ 0
+
+Strategy 2 can block one core on a cache miss while the other core reads
+one cached address of the same bank in a tight loop, until a DBUS
+timeout.  ESP-IDF calls strategy 2 safe in single-core mode, but here
+Linux runs on the other core and shares the L1 D-cache.
+
+Upstream: 31f8759e5ce (master)
+Backport: only the default of cache_ll.h.  The rest turns strategy 2 on
+again after the start, also in single-core mode.
+---
+ components/hal/esp32s31/include/hal/cache_ll.h | 6 ++++--
+ 1 file changed, 4 insertions(+), 2 deletions(-)
+
+diff --git a/components/hal/esp32s31/include/hal/cache_ll.h b/components/hal/esp32s31/include/hal/cache_ll.h
+index ea4100ea1c0..bd322ae754c 100644
+--- a/components/hal/esp32s31/include/hal/cache_ll.h
++++ b/components/hal/esp32s31/include/hal/cache_ll.h
+@@ -765,12 +765,14 @@ static inline void cache_ll_preload_set_strategy(uint32_t cache_level, cache_typ
+             CACHE.l1_icache_ctrl.l1_icache_undef_op = strategy;
+             break;
+         case CACHE_TYPE_DATA:
+-            CACHE.l1_dcache_ctrl.l1_dcache_undef_op = strategy;
++            /* Force L1 D-cache undef_op to strategy 0 to avoid cache arbiter livelock. */
++            CACHE.l1_dcache_ctrl.l1_dcache_undef_op = CACHE_LL_PRELOAD_UNTIL_FETCH_DONE;
+             break;
+         case CACHE_TYPE_ALL:
+         default:
+             CACHE.l1_icache_ctrl.l1_icache_undef_op = strategy;
+-            CACHE.l1_dcache_ctrl.l1_dcache_undef_op = strategy;
++            /* Force L1 D-cache undef_op to strategy 0 to avoid cache arbiter livelock. */
++            CACHE.l1_dcache_ctrl.l1_dcache_undef_op = CACHE_LL_PRELOAD_UNTIL_FETCH_DONE;
+             break;
+         }
+     }
