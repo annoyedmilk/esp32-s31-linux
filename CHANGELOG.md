@@ -44,6 +44,7 @@ Each version, newest first. The update notes come first in each version.
   settings. To add your own board, see `docs/internals.md`.
 - The device tree is now in `flash.bin` and not in the kernel. After you change
   it, run `make firmware`. You don't need a new kernel.
+- If you build the same commit twice, you get the same images, byte for byte.
 
 ### Updated
 

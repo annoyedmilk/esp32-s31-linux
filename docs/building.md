@@ -61,6 +61,8 @@ name of your build.
 
 If you leave out `BOARD`, you build `esp32s31-n16`.
 
+If you build the same commit twice, you get the same images, byte for byte.
+
 To put your own files into Linux, save them in `local-overlay/`. For example,
 `local-overlay/etc/motd` becomes `/etc/motd` on the board. All your builds get
 these files, and git ignores them.
