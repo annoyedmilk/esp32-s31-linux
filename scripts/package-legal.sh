@@ -44,9 +44,8 @@ loader() {
 	mkdir -p "$out/loader"
 	# The licence files of the components in the loader, and of ESP-IDF.
 	cp "$IDF_PATH/LICENSE" "$IDF_PATH/docs/en/COPYRIGHT.rst" "$out/loader/"
-	python3 -c 'import json, sys
-for c, i in json.load(open(sys.argv[1]))["build_component_info"].items():
-	print(c, i["dir"])' "build/$1/bootloader/project_description.json" |
+	jq -r '.build_component_info | to_entries[] | "\(.key) \(.value.dir)"' \
+		"build/$1/bootloader/project_description.json" |
 	while read -r name dir; do
 		(cd "$dir" && find . -maxdepth 3 -type f \( -iname 'LICENSE*' -o \
 			-iname 'COPYING*' -o -iname 'NOTICE*' \) ! -path '*/test*') |
