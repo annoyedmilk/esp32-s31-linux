@@ -60,12 +60,9 @@ loader() {
 merge() {
 	[ -d "$1" ] || return 0
 	(cd "$1" && find . -type f) | while read -r f; do
-		if [ -e "$2/$f" ]; then
-			cmp -s "$1/$f" "$2/$f" || { echo "$f differs between the builds" >&2; exit 1; }
-		else
-			mkdir -p "$2/${f%/*}"
-			cp "$1/$f" "$2/$f"
-		fi
+		mkdir -p "$2/${f%/*}"
+		[ -e "$2/$f" ] || cp "$1/$f" "$2/$f"
+		cmp -s "$1/$f" "$2/$f" || { echo "$f differs between the builds" >&2; exit 1; }
 	done
 }
 
