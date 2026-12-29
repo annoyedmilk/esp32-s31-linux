@@ -1,4 +1,3 @@
-From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: "C.S.M" <caosenmiao@espressif.com>
 Date: Tue, 24 Nov 2026 16:39:44 +0800
 Subject: [PATCH] fix(spi_flash): avoid infinite loop in wait_idle when host

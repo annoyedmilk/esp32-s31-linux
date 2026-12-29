@@ -1,4 +1,3 @@
-From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Jin Chen <jinchen@espressif.com>
 Date: Thu, 30 Jul 2026 09:05:49 +0800
 Subject: [PATCH] fix: fix on bt slow clk src unable to reset on esp32-h4 and

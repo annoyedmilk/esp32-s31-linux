@@ -1,4 +1,3 @@
-From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: zwx <zhangwenxu@espressif.com>
 Date: Tue, 15 Dec 2026 15:30:45 +0800
 Subject: [PATCH] fix(ieee802154): avoid aborting enhanced ACKs on repeated

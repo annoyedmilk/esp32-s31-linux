@@ -1,4 +1,3 @@
-From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Xu Si Yu <xusiyu@espressif.com>
 Date: Tue, 11 Aug 2026 20:43:04 +0800
 Subject: [PATCH] fix(ieee802154): clear RX buffer state on MAC init

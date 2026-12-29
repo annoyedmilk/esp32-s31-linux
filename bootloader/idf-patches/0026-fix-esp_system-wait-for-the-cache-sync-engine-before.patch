@@ -1,4 +1,3 @@
-From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Guillaume Souchere <guillaume.souchere@espressif.com>
 Date: Thu, 8 Oct 2026 11:57:13 +0200
 Subject: [PATCH] fix(esp_system): wait for the cache sync engine before the

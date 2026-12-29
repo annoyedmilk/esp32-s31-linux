@@ -1,4 +1,3 @@
-From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: "Armando (Dou Yiwen)" <douyiwen@espressif.com>
 Date: Fri, 21 Aug 2026 10:07:52 +0800
 Subject: [PATCH] fix(mpll): improved mpll calibration flow on esp32s31

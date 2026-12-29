@@ -1,4 +1,3 @@
-From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Sudeep Mohanty <sudeep.mohanty@espressif.com>
 Date: Wed, 15 Jul 2026 16:13:51 +0200
 Subject: [PATCH] fix(esp_timer): Fix esp_timer task dispatch stall
