@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0+
 /* build
 TITLE="Unexpected Maker FeatherS31[D]"
-VARIANTS="n16r16"
+VARIANTS="n16"
 ROOTFS=flash
 # UART0 is on the header.
 CONSOLE="usb uart"

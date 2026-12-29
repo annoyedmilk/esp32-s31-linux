@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0+
 /* build
 TITLE="ESP32-S31-Korvo-1"
-VARIANTS="n16r16"
+VARIANTS="n16"
 ROOTFS=panel
 # The panel uses the pins of the native USB: no usb.
 CONSOLE="uart lcd"

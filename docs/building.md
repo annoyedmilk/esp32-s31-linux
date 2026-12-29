@@ -59,7 +59,7 @@ name of your build.
 5. If your board starts from a microSD card or a USB stick,
    [write the disk](#write-the-disk) too.
 
-If you leave out `BOARD`, you build `esp32s31-n16r16`.
+If you leave out `BOARD`, you build `esp32s31-n16`.
 
 To put your own files into Linux, save them in `local-overlay/`. For example,
 `local-overlay/etc/motd` becomes `/etc/motd` on the board. All your builds get

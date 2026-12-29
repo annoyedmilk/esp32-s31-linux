@@ -9,7 +9,7 @@ Each version, newest first. The update notes come first in each version.
 - Every board now has one zip with everything in it: `flash.bin`, the disk image
   if your board needs one, and the steps in `INSTALL.txt`. The builds have new
   names, so look for yours in the README. The module alone is now
-  `esp32s31-n16r16`, and the Waveshare ESP32-S31-Zero has its own builds. Use
+  `esp32s31-n16`, and the Waveshare ESP32-S31-Zero has its own builds. Use
   esptool 5.7.0 to write `flash.bin`.
 - If you have a Korvo-1 or a Function-CoreBoard-1, also write the new disk image.
   This erases the disk, so copy your files first.
@@ -31,7 +31,8 @@ Each version, newest first. The update notes come first in each version.
   yet.
 - You can try Linux without a board, in the browser emulator of Espressif. Use the
   build `esp32s31-emulator`. It is slow and has no Bluetooth.
-- Linux uses all 32 MB of flash and all 32 MB of PSRAM.
+- Linux uses all 32 MB of flash and all 32 MB of PSRAM. It finds the size of the
+  PSRAM by itself, so one build works with 16 MB and with 32 MB.
 - You can log in and read the kernel log on the native USB port (USB Serial/JTAG,
   `ttyGS0`). This doesn't work on the Korvo-1 and the Touch-LCD-4.3C, because
   their display uses the pins.

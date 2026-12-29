@@ -25,8 +25,8 @@
 | WeAct Studio ESP32-S31-A | `weact-s31a` | microSD 卡 | USB |
 <!-- boards end -->
 
-SIZE 是模组的存储容量。例如，`n16r16` 表示 16 MB Flash 和 16 MB PSRAM。你也可以使用
-`n32r16`、`n16r32`，Zero 还可以使用 `n32r32`。容量更小的模组无法使用。
+SIZE 是模组的 Flash 容量：16 MB 用 `n16`，32 MB 用 `n32`。Linux 会自动识别 PSRAM
+的容量。模组的 Flash 和 PSRAM 都至少需要 16 MB。
 
 ### 没有开发板也能试用
 

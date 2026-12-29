@@ -1,3 +1,8 @@
+config PLATFORM_ESP32S31
+	bool
+	select LIBFDT
+	default y
+
 menu "ESP32-S31 platform options"
 
 endmenu

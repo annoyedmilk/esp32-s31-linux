@@ -1,6 +1,6 @@
 #!/bin/sh
 # SPDX-License-Identifier: MIT
-# Compile the device tree of a build, with the memory sizes and the command
+# Compile the device tree of a build, with the flash size and the command
 # line from its settings (scripts/matrix.sh).
 #
 #   scripts/build-dtb.sh BUILD INCLUDE OUTPUT
@@ -18,7 +18,7 @@ eval "$settings"
 mkdir -p "$(dirname "$output")"
 # Two steps, not a pipe: sh does not see an error of the first command there.
 ${CC:-cc} -E -nostdinc -undef -D__DTS__ -x assembler-with-cpp \
-	-DFLASH_MB="$FLASH_MB" -DPSRAM_MB="$PSRAM_MB" \
+	-DFLASH_MB="$FLASH_MB" \
 	-DBOOTARGS="\"$BOOTARGS\"" -DUSB_CONSOLE="$USB_CONSOLE" \
 	-I linux/arch/riscv/boot/dts/espressif -I linux/include -I "$include" \
 	-o "$output.dts" "$DTS"

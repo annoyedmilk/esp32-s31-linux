@@ -2,7 +2,7 @@ SHELL := /bin/bash
 
 # The build: a board of boards/*.dts, with its memory size if it has more
 # than one.  esp32s31 is the module alone.  See help and make boards.
-BOARD ?= esp32s31-n16r16
+BOARD ?= esp32s31-n16
 BOARDS := $(shell scripts/matrix.sh list)
 ifeq ($(filter $(BOARD),$(BOARDS)),)
 $(error BOARD must be one of $(BOARDS), not "$(BOARD)")
@@ -217,7 +217,6 @@ opensbi: ## the patched OpenSBI fw_jump
 		PLATFORM_DIR="$(CURDIR)/opensbi/platform" PLATFORM=esp32s31 \
 		O="$(OPENSBI_OUT)" CROSS_COMPILE="$(CROSS_COMPILE)" \
 		OPENSBI_VERSION_GIT= \
-		ESP32S31_PSRAM_MB=$(call setting,PSRAM_MB) \
 		ESP32S31_FB_UNCACHED=$(call setting,LCD) \
 		ESP32S31_USB_SERIAL_JTAG_CONSOLE=$(call setting,USB_CONSOLE)
 	@cp "$(OPENSBI_OUT)/platform/esp32s31/firmware/fw_jump.elf" "$(BUILD_DIR)/opensbi.elf"
@@ -318,6 +317,6 @@ sdroot: ## rewrite only the root partition of SD_DISK=/dev/diskN
 ## SERIAL_PORT cannot.  BAUD and BOOT_TIMEOUT set the monitor.
 ##
 ## BOARD selects the build, for each target: see make boards.  The default is
-## esp32s31-n16r16.  The output goes to build/BOARD.  The boards share four
+## esp32s31-n16.  The output goes to build/BOARD.  The boards share four
 ## root file systems (ROOTFS, from the board): flash, sd (microSD card),
 ## panel (microSD card, LCD) and usb (USB stick), in build/rootfs/ROOTFS.

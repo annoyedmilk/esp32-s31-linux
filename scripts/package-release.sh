@@ -103,7 +103,7 @@ Wait for the prompt.  This can take 10 minutes.  You're logged in as root.
 fi
 cat > "$stage/INSTALL.txt" <<TXT
 ESP32-S31 Linux $version for the $TITLE
-(${FLASH_MB} MB of flash, ${PSRAM_MB} MB of PSRAM)
+(${FLASH_MB} MB of flash)
 
 Install
 -------

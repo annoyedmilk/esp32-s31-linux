@@ -23,9 +23,8 @@ Each board has its own build. Look for your board in this table:
 | WeAct Studio ESP32-S31-A | `weact-s31a` | microSD card | USB |
 <!-- boards end -->
 
-SIZE is the memory of your module. For example, `n16r16` has 16 MB of flash and
-16 MB of PSRAM. You can also use `n32r16`, `n16r32` and, on the Zero, `n32r32`.
-Modules with less memory don't work.
+SIZE is the flash of your module: `n16` for 16 MB, `n32` for 32 MB. Linux finds
+the size of the PSRAM by itself. Your module needs at least 16 MB of each.
 
 ### Try it without a board
 

@@ -11,9 +11,9 @@
 #include <dt-bindings/pinctrl/esp32s31-pinctrl.h>
 
 /*
- * scripts/build-dtb.sh defines PSRAM_MB, FLASH_MB, BOOTARGS and USB_CONSOLE
- * from the settings of the build.  A board with a WS2812 RGB LED defines
- * RGB_LED_GPIO before it includes this file.
+ * scripts/build-dtb.sh defines FLASH_MB, BOOTARGS and USB_CONSOLE from the
+ * settings of the build.  A board with a WS2812 RGB LED defines RGB_LED_GPIO
+ * before it includes this file.
  */
 
 / {
@@ -21,9 +21,10 @@
 	#size-cells = <1>;
 	compatible = "esp,esp32s31";
 
+	/* OpenSBI writes the size that the loader finds. */
 	memory@50000000 {
 		device_type = "memory";
-		reg = <0x50000000 (PSRAM_MB * 0x100000)>;
+		reg = <0x50000000 0x01000000>;
 	};
 
 	reserved-memory {

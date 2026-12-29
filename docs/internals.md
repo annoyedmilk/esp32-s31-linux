@@ -147,6 +147,7 @@ ROM -> ESP-IDF 2nd stage -> loader (hart 0) -> OpenSBI (hart 1, M) -> Linux (har
 2. The loader starts PSRAM. It copies OpenSBI 1.9 (`fw_jump`), the device tree
    and the kernel `Image` from the flash to PSRAM. It checks the size and the
    CRC32 of the kernel with a manifest at the end of the kernel partition.
+   It also finds the size of the PSRAM.
 3. If the board has a panel, the loader starts the LCD (`display.c`). It also
    starts Wi-Fi, Bluetooth and the IEEE 802.15.4 RCP (radio co-processor, the
    radio side of Thread).
@@ -154,8 +155,9 @@ ROM -> ESP-IDF 2nd stage -> loader (hart 0) -> OpenSBI (hart 1, M) -> Linux (har
    releases hart 1 at the OpenSBI entry. Then it locks hart 0 out of PSRAM
    and the DMA pool with PMP.
 5. Hart 0 stays in the loader, which is now the ESP-Hosted radio firmware.
-6. OpenSBI sets up the CLIC, the timer, PMP, APM (the access permission control
-   of the bus) and the SBI extensions. Then it jumps to the kernel in S-mode.
+6. OpenSBI writes the size of the PSRAM to the device tree. It sets up the CLIC,
+   the timer, PMP, APM (the access permission control of the bus) and the SBI
+   extensions. Then it jumps to the kernel in S-mode.
 7. The kernel takes its command line from the device tree. The command line also
    names the root (`rootfs/*.conf`):
    - on a card, `/dev/mmcblk0p2` (ext4)
@@ -677,7 +679,7 @@ accesses on the bus.
 - **On hart 0,** ESP-IDF runs in M-mode, where only a locked PMP entry applies.
   After the loader starts hart 1, it locks hart 0 out of these areas
   (`protect_linux_memory()`, PMP entries 10 to 15, no access):
-  - PSRAM except the heap of the firmware at `0x50E80000`, with two TOR ranges
+  - the address window of the PSRAM (64 MiB) except the heap of the firmware at `0x50E80000`, with two TOR ranges
   - the uncached PSRAM alias, with a NAPOT entry
   - the SRAM window of Linux with the DMA pool, with a NAPOT entry
 

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0+
 /* build
 TITLE="WeAct Studio ESP32-S31-A"
-VARIANTS="n16r16"
+VARIANTS="n16"
 ROOTFS=sd
 # UART0 is on the 6-pin header "UART Download".
 CONSOLE="usb uart"

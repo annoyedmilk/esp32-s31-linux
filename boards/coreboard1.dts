@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0+
 /* build
 TITLE="ESP32-S31-Function-CoreBoard-1"
-VARIANTS="n16r16"
+VARIANTS="n16"
 ROOTFS=usb
 CONSOLE="uart usb"
 */

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: BSD-2-Clause
 // Author: Marco Müller <hello@annoyedmilk.ch>
 
+#include <libfdt.h>
 #include <sbi/riscv_asm.h>
 #include <sbi/riscv_atomic.h>
 #include <sbi/riscv_barrier.h>
@@ -66,7 +67,7 @@
 #define ESP32S31_PMA_RWX		0xc000001dUL
 #define ESP32S31_PMA_RW_UNCACHED	0xc8000019UL
 #define ESP32S31_PSRAM_BASE		0x50000000UL
-#define ESP32S31_PSRAM_SIZE		(ESP32S31_PSRAM_MB * 0x100000UL)
+#define ESP32S31_PSRAM_WINDOW_SIZE	0x04000000UL
 
 static inline void reg_write(unsigned long addr, unsigned long val)
 {
@@ -115,7 +116,8 @@ static void esp32s31_apm_init(void)
 static void esp32s31_pma_init(void)
 {
 	csr_write_num(ESP32S31_PMAADDR0 + 2,
-		      ESP32S31_PMA_NAPOT(ESP32S31_PSRAM_BASE, ESP32S31_PSRAM_SIZE));
+		      ESP32S31_PMA_NAPOT(ESP32S31_PSRAM_BASE,
+					 ESP32S31_PSRAM_WINDOW_SIZE));
 	csr_write_num(ESP32S31_PMACFG0 + 2, ESP32S31_PMA_RWX);
 #if ESP32S31_FB_UNCACHED
 	csr_write_num(ESP32S31_PMAADDR0,
@@ -230,6 +232,20 @@ static struct sbi_system_reset_device esp32s31_reset = {
 	.system_reset_check = esp32s31_system_reset_check,
 	.system_reset = esp32s31_system_reset,
 };
+
+/* The loader gives the size of the PSRAM: write it to the device tree. */
+unsigned long fw_platform_init(unsigned long hartid, unsigned long fdt_addr,
+			       unsigned long psram_size, unsigned long arg3,
+			       unsigned long arg4)
+{
+	void *fdt = (void *)fdt_addr;
+	fdt32_t *reg = fdt_getprop_w(fdt, fdt_path_offset(fdt, "/memory"),
+				     "reg", NULL);
+
+	if (reg)
+		reg[1] = cpu_to_fdt32(psram_size);
+	return fdt_addr;
+}
 
 static int esp32s31_early_init(bool cold_boot)
 {

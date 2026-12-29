@@ -49,7 +49,8 @@ void esp_hosted_main(void);
 #define KERNEL_MAGIC2_OFFSET        0x38U
 #define KERNEL_MAGIC2               0x05435352U
 #define KERNEL_SIZE_MAGIC           0x455A4953U
-#define PSRAM_PMA_SIZE              (CONFIG_S31_LINUX_PSRAM_MB * 0x100000U)
+#define PSRAM_WINDOW_SIZE           0x04000000U  /* of the address map */
+#define PSRAM_MIN_SIZE              0x01000000U  /* the layout of esp32s31.dtsi */
 #define PSRAM_UNCACHED_BASE         0xC0000000U
 #define LINUX_HART                  1U
 
@@ -222,9 +223,9 @@ static void protect_linux_memory(void)
     PMP_ENTRY_SET(10, PSRAM_BASE, 0);
     PMP_RESET_AND_ENTRY_SET(11, FW_PSRAM_HEAP_ADDR, PMP_NO_ACCESS_TOR);
     PMP_ENTRY_SET(12, FW_PSRAM_HEAP_ADDR + FW_PSRAM_HEAP_SIZE, 0);
-    PMP_RESET_AND_ENTRY_SET(13, PSRAM_BASE + PSRAM_PMA_SIZE, PMP_NO_ACCESS_TOR);
+    PMP_RESET_AND_ENTRY_SET(13, PSRAM_BASE + PSRAM_WINDOW_SIZE, PMP_NO_ACCESS_TOR);
     PMP_RESET_AND_ENTRY_SET(14, PMPADDR_NAPOT(PSRAM_UNCACHED_BASE,
-                                              PSRAM_UNCACHED_BASE + PSRAM_PMA_SIZE),
+                                              PSRAM_UNCACHED_BASE + PSRAM_WINDOW_SIZE),
                             PMP_NO_ACCESS);
     PMP_RESET_AND_ENTRY_SET(15, PMPADDR_NAPOT(LINUX_SRAM_ADDR,
                                               LINUX_SRAM_ADDR + LINUX_SRAM_SIZE),
@@ -238,21 +239,26 @@ static void protect_linux_memory(void)
     }
 }
 
+/* For hart 1, which cannot call esp_psram_get_size(). */
+static uint32_t linux_psram_size;
+
 /* Reset entry of hart 1.  esp_cpu_configure_region_protection() locks PMP. */
 static void IRAM_ATTR linux_hart_entry(void)
 {
     /* The ROM PMA entry gives hart 1 no write to PSRAM; a lower index wins. */
-    PMA_ENTRY_SET_NAPOT(2, PSRAM_BASE, PSRAM_PMA_SIZE,
+    PMA_ENTRY_SET_NAPOT(2, PSRAM_BASE, PSRAM_WINDOW_SIZE,
                         PMA_NAPOT | PMA_EN | PMA_R | PMA_W | PMA_X);
 
-    /* Hart ID in a0, the device tree in a1. */
+    /* Hart ID in a0, the device tree in a1, the size of the PSRAM in a2. */
     __asm__ volatile (
         "li   a0, %0\n\t"
         "li   a1, %2\n\t"
+        "mv   a2, %3\n\t"
         "li   t0, %1\n\t"
         "jr   t0"
-        :: "i"(LINUX_HART), "i"(OPENSBI_LOAD_ADDR), "i"(DTB_LOAD_ADDR)
-        : "a0", "a1", "t0");
+        :: "i"(LINUX_HART), "i"(OPENSBI_LOAD_ADDR), "i"(DTB_LOAD_ADDR),
+           "r"(linux_psram_size)
+        : "a0", "a1", "a2", "t0");
 }
 
 static void start_linux_hart(void)
@@ -291,7 +297,6 @@ static bool load_kernel_partition(void)
     struct kernel_size_manifest manifest;
     uint64_t memory_size;
     uint32_t image_size;
-    size_t psram_size;
     esp_err_t err;
     uint32_t magic2;
 
@@ -309,10 +314,8 @@ static bool load_kernel_partition(void)
     }
     image_size = manifest.image_size;
 
-    psram_size = esp_psram_get_size();
-    if (KERNEL_LOAD_ADDR + image_size > PSRAM_BASE + psram_size) {
-        ESP_LOGE(TAG, "kernel range exceeds PSRAM size 0x%08x",
-                 (unsigned)psram_size);
+    if (KERNEL_LOAD_ADDR + image_size > DTB_LOAD_ADDR) {
+        ESP_LOGE(TAG, "the kernel is too large: 0x%08" PRIx32, image_size);
         return false;
     }
 
@@ -405,9 +408,10 @@ void app_main(void)
         ESP_LOGE(TAG, "PSRAM not initialized");
         restart_after_error();
     }
-    if (esp_psram_get_size() < PSRAM_PMA_SIZE) {
-        ESP_LOGE(TAG, "this image is for %d MB of PSRAM, the chip has %u MB",
-                 CONFIG_S31_LINUX_PSRAM_MB, (unsigned)(esp_psram_get_size() >> 20));
+    linux_psram_size = esp_psram_get_size();
+    if (linux_psram_size < PSRAM_MIN_SIZE) {
+        ESP_LOGE(TAG, "Linux needs %u MB of PSRAM, the chip has %u MB",
+                 (unsigned)(PSRAM_MIN_SIZE >> 20), (unsigned)(linux_psram_size >> 20));
         restart_after_error();
     }
 

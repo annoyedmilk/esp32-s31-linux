@@ -3,11 +3,11 @@
 # The settings of the build, as shell variables (scripts/matrix.sh).
 # TITLE: the board, in the README and in INSTALL.txt of a release.
 TITLE="ESP32-S31-WROOM modules"
-# VARIANTS: the memory sizes, 16 or 32 MB of flash (n) and PSRAM (r), and
-# emulator: n16r16 for ESP-EMU.  Each one is a build and a zip of a release.
+# VARIANTS: the flash sizes, n16 or n32 (MB), and emulator: n16 for ESP-EMU.
+# The loader finds the PSRAM size.  Each one is a build and a zip of a release.
 # With one variant, the build has the name of this file; else the variant
 # comes after it.
-VARIANTS="n16r16 n32r16 n16r32 emulator"
+VARIANTS="n16 n32 emulator"
 # ROOTFS: the root file system and the kernel, as a file of rootfs/.
 ROOTFS=flash
 # CONSOLE: uart, usb (the native USB Serial/JTAG) and lcd.  All get the kernel

@@ -2,7 +2,7 @@
 /* build
 # Also for the -M versions, with headers.
 TITLE="Waveshare ESP32-S31-Zero"
-VARIANTS="n16r16 n32r16 n16r32 n32r32"
+VARIANTS="n16 n32"
 ROOTFS=flash
 # UART0 (TXD0, RXD0) is on the pin header.
 CONSOLE="usb uart"

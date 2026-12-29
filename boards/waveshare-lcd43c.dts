@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0+
 /* build
 TITLE="Waveshare ESP32-S31-Touch-LCD-4.3C"
-VARIANTS="n16r16"
+VARIANTS="n16"
 ROOTFS=panel
 # The USB-C port is a USB bridge on UART0 (CH343P).  The panel uses the pins
 # of the native USB: no usb.

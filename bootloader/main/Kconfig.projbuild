@@ -2,10 +2,6 @@ menu "ESP32-S31 Linux loader"
 
 # scripts/matrix.sh sets all of them from boards/*.dts.
 
-config S31_LINUX_PSRAM_MB
-    int "Size of the PSRAM in MB"
-    default 16
-
 config S31_LINUX_DISPLAY
     bool "Start an 800x480 RGB panel"
     default n

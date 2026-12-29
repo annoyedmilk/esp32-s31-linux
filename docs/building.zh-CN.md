@@ -56,7 +56,7 @@ ESP-IDF 还需要我们的补丁，以及 `bootloader/esptool.version` 中的 es
 
 5. 如果你的开发板从 microSD 卡或 U 盘启动，还要[写入磁盘](#写入磁盘)。
 
-如果不指定 `BOARD`，则构建 `esp32s31-n16r16`。
+如果不指定 `BOARD`，则构建 `esp32s31-n16`。
 
 要把自己的文件放入 Linux，请保存到 `local-overlay/`。例如，`local-overlay/etc/motd` 在
 开发板上是 `/etc/motd`。你的所有构建都会包含这些文件，git 会忽略它们。
