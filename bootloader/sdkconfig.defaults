@@ -45,6 +45,8 @@ CONFIG_ESP_COEX_SW_COEXIST_ENABLE=y
 # Hart 0 runs from the 512 KiB of SRAM that Linux shares: optimize the
 # compiled code for size.  The radio code is prebuilt and does not change.
 CONFIG_COMPILER_OPTIMIZATION_SIZE=y
+# The same commit gives the same loader: no build date and no paths.
+CONFIG_APP_REPRODUCIBLE_BUILD=y
 # The chip never sleeps under Linux: keep the beacon code of light sleep,
 # and the sleep code it selects, out of IRAM.
 # CONFIG_ESP_WIFI_SLP_IRAM_OPT is not set

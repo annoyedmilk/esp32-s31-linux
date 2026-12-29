@@ -16,6 +16,8 @@ BR2_TOOLCHAIN_BUILDROOT_MUSL=y
 # A kernel config or patch change extracts and builds the kernel again.  The
 # cache in $(HOME) (the build volume) makes such a rebuild take minutes.
 BR2_CCACHE=y
+# The same commit gives the same images: no build dates and no paths.
+BR2_REPRODUCIBLE=y
 
 # A stock release with linux/patches/ applied to the Buildroot download.  To
 # change the version, change this value and update the series.

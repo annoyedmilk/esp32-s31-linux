@@ -119,7 +119,10 @@ Licence texts and sources: esp32s31-linux-$version-licenses.tar.xz and
 esp32s31-linux-$version-sources.tar of the same release.
 TXT
 
-(cd "$out" && zip -qr "$name.zip" "$name")
+# The time of the commit, a fixed order and no owner: the zip is reproducible.
+export TZ=UTC0
+touch -t "$(git log -1 --format=%cd --date=format-local:%Y%m%d%H%M.%S)" "$stage"/*
+(cd "$out" && find "$name" -type f | sort | zip -qX "$name.zip" -@)
 rm -rf "$stage"
 # The checksums of all zips, also of other builds.
 (cd "$out" && set -- *.zip &&
