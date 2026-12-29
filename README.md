@@ -2,7 +2,7 @@
 
 English | [简体中文](README.zh-CN.md)
 
-Linux 7.3.10 on the Espressif ESP32-S31, a microcontroller with two RISC-V
+Linux 7.3.11 on the Espressif ESP32-S31, a microcontroller with two RISC-V
 cores at 320 MHz. You get a shell, Wi-Fi, Bluetooth, SSH and USB.
 
 ![fastfetch on the ESP32-S31-Korvo-1](docs/fastfetch.svg)

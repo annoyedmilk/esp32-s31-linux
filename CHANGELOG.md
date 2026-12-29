@@ -34,6 +34,8 @@ Each version, newest first. The update notes come first in each version.
   the build. `docs/internals.md` tells how to add a board.
 - The device tree is no longer in the kernel: `flash.bin` has the one of the
   board. A change of it needs `make firmware`, but no new kernel.
+- Linux 7.3.11, with security fixes for TCP, ICMP and overlayfs, and a fix
+  for Bluetooth.
 - The loader supports the W25Q128JV flash of the FeatherS31[D].
 - The kernel log names the UART after the ESP32-S31, not the ESP32-S3.
 

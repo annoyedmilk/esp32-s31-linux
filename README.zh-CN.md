@@ -4,7 +4,7 @@
 
 > 本文译自 [README.md](README.md)。两者不同时，以英文版为准。
 
-在乐鑫 ESP32-S31 上运行 Linux 7.3.10。ESP32-S31 是一款微控制器，
+在乐鑫 ESP32-S31 上运行 Linux 7.3.11。ESP32-S31 是一款微控制器，
 有两个 320 MHz 的 RISC-V 核。提供 shell、Wi-Fi、蓝牙、SSH 和 USB。
 
 ![ESP32-S31-Korvo-1 上的 fastfetch](docs/fastfetch.svg)
