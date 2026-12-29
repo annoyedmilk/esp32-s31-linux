@@ -26,10 +26,6 @@ SEEN_MAX = 4096
 POLL = 0.05
 
 
-def now_name() -> str:
-    return time.strftime("%Y%m%d-%H%M%S")
-
-
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(
         description="Reset an ESP32-S31 board and capture UART output"
@@ -156,12 +152,11 @@ def capture(
     seen = b""
     while time.monotonic() < deadline or (success and stdin_fd is not None):
         seen = (seen + forward_serial(ser, log))[-SEEN_MAX:]
-        hit = not success and pattern in seen
-        success = success or hit
-        if hit:
+        if not success and pattern in seen:
+            success = True
             sys.stderr.write(f"\r\npattern after {time.monotonic() - start:.2f} s\r\n")
-        if hit and stdin_fd is None:
-            return True
+            if stdin_fd is None:
+                return True
         if stdin_fd is None:
             continue
         ready, _, _ = select.select([stdin_fd], [], [], 0)
@@ -266,7 +261,7 @@ def main() -> int:
         except KeyboardInterrupt:
             return 130
     os.makedirs(args.log_dir, exist_ok=True)
-    path = os.path.join(args.log_dir, f"{now_name()}-reset-uart.log")
+    path = os.path.join(args.log_dir, time.strftime("%Y%m%d-%H%M%S-reset-uart.log"))
     deadline = time.monotonic() + args.timeout
 
     print(f"log={path}")
