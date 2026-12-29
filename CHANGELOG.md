@@ -4,52 +4,65 @@ Each version, newest first. The update notes come first in each version.
 
 ## v1.1.0
 
-- Update, all boards: a release now has one zip for each board, with
-  `flash.bin`, the disk image if the board needs one, and the steps in
-  `INSTALL.txt`. The builds have new names: take yours from the table in the
-  README. The module alone is now `esp32s31-n16r16`, and the Waveshare
-  ESP32-S31-Zero has its own builds. Write `flash.bin` with esptool 5.7.0.
-- Update, Korvo-1 and Function-CoreBoard-1: also write the new disk image.
-  This erases the disk: copy your files first.
-- Update, module alone: your changed files stay. If you changed
-  `/etc/inittab`, merge the new file from `/rom/etc/`: it has the login on
-  the native USB port.
-- Update, a board with 32 MB of flash: copy your files, then run
-  `esptool erase-flash` before you write `flash.bin`. This erases the overlay,
-  so that it can use the larger partition.
-- Update, build from source: the build needs `dtc`. `BOARD` takes the new
-  names (`make boards` lists them), and `make rootfs` builds the root that
-  several boards share.
-- New build for the WeAct Studio ESP32-S31-A.
-- New builds, not tested on hardware: the WROOM modules with 32 MB of flash
-  or 32 MB of PSRAM, the Waveshare ESP32-S31-Zero and
-  ESP32-S31-Touch-LCD-4.3C, and the Unexpected Maker FeatherS31[D].
-- A build for the browser emulator of Espressif, `esp32s31-emulator`: Linux
-  without a board, but slow and without Bluetooth.
+### Before you update
+
+- Every board now has one zip with everything in it: `flash.bin`, the disk image
+  if your board needs one, and the steps in `INSTALL.txt`. The builds have new
+  names, so look for yours in the README. The module alone is now
+  `esp32s31-n16r16`, and the Waveshare ESP32-S31-Zero has its own builds. Use
+  esptool 5.7.0 to write `flash.bin`.
+- If you have a Korvo-1 or a Function-CoreBoard-1, also write the new disk image.
+  This erases the disk, so copy your files first.
+- If you have the module alone, your changed files stay. If you changed
+  `/etc/inittab`, add the login on the native USB port to it. You find the new
+  file in `/rom/etc/`.
+- If your board has 32 MB of flash, copy your files, then run
+  `esptool erase-flash` before you write `flash.bin`. This erases your files, but
+  Linux can then use the larger partition.
+- If you build from source, install `dtc`. `BOARD` takes the new names, which
+  `make boards` shows. `make rootfs` builds an image that several boards share.
+
+### New
+
+- You can now use the WeAct Studio ESP32-S31-A.
+- There are also builds for the Waveshare ESP32-S31-Zero and
+  ESP32-S31-Touch-LCD-4.3C, the Unexpected Maker FeatherS31[D], and the WROOM
+  modules with 32 MB of flash or 32 MB of PSRAM. They are not tested on hardware
+  yet.
+- You can try Linux without a board, in the browser emulator of Espressif. Use the
+  build `esp32s31-emulator`. It is slow and has no Bluetooth.
 - Linux uses all 32 MB of flash and all 32 MB of PSRAM.
-- The native USB port (USB Serial/JTAG) has the kernel log and a login, on
-  `ttyGS0`. The Korvo-1 and the Touch-LCD-4.3C use its pins for the panel.
-- Ethernet to a PC over one USB cable, on the high-speed port of the module
-  alone, the FeatherS31[D] and the WeAct board: the board is `10.55.0.2`, and
-  the PC gets its address with DHCP. By Jeronimo Garcia (bechampion).
-- Each board is one file, `boards/*.dts`: the device tree with the settings of
-  the build. `docs/internals.md` tells how to add a board.
-- The device tree is no longer in the kernel: `flash.bin` has the one of the
-  board. A change of it needs `make firmware`, but no new kernel.
-- Linux 7.3.11, with security fixes for TCP, ICMP and overlayfs, and a fix
-  for Bluetooth.
-- Buildroot with new security updates of its stable branch: BlueZ 5.88
-  and vim 9.2.1563. The Korvo-1 and the Function-CoreBoard-1 no longer have
-  `gatttool`, which BlueZ removed: use the `gatt` menu of `bluetoothctl`.
-- ESP-Hosted 1.0.6.0.45: Wi-Fi can connect again after a local disconnect,
-  WPA3 uses the SAE method that Linux selects, and a scan of some channels
-  scans only these.
+- You can log in and read the kernel log on the native USB port (USB Serial/JTAG,
+  `ttyGS0`). This doesn't work on the Korvo-1 and the Touch-LCD-4.3C, because
+  their display uses the pins.
+- One USB cable can connect the board to your PC as a network. It works on the
+  high-speed port of the module alone, the FeatherS31[D] and the WeAct board. The
+  board is `10.55.0.2`, and your PC gets its address by itself. Thanks to Jeronimo
+  Garcia (bechampion).
+- Each board is now one file, `boards/*.dts`, with its device tree and its
+  settings. To add your own board, see `docs/internals.md`.
+- The device tree is now in `flash.bin` and not in the kernel. After you change
+  it, run `make firmware`. You don't need a new kernel.
+
+### Updated
+
+- Linux 7.3.11, with security fixes for TCP, ICMP and overlayfs, and a fix for
+  Bluetooth.
+- Buildroot, with new security updates such as BlueZ 5.88 and vim 9.2.1563. BlueZ
+  no longer has `gatttool`, so it is gone from the Korvo-1 and the
+  Function-CoreBoard-1. Use the `gatt` menu of `bluetoothctl` instead.
+- ESP-Hosted 1.0.6.0.45. Wi-Fi can connect again after you disconnect it, WPA3
+  uses the SAE method that Linux chooses, and a scan of some channels scans only
+  these.
+
+### Fixed
+
 - The loader supports the W25Q128JV flash of the FeatherS31[D].
-- The two cores can no longer block each other in the L1 D-cache: the loader
-  does not use the arbiter mode with this fault of the chip.
+- The two cores can no longer block each other in the L1 D-cache. The loader now
+  avoids the arbiter mode that has this fault in the chip.
 - The loader also starts on chips with eFuse block revision 1.x.
-- Fixes in the Thread radio for acknowledgements and for timed frames.
-- The kernel log names the UART after the ESP32-S31, not the ESP32-S3.
+- The Thread radio handles acknowledgements and timed frames correctly.
+- The kernel log names the UART after the ESP32-S31, not after the ESP32-S3.
 
 ## v1.0.0
 
