@@ -30,7 +30,7 @@ as (v1.0.0), is the release that it was measured with.
 
 A board is one file, `boards/<board>.dts`: its device tree, with the settings
 of the build in a comment at the top. `boards/esp32s31.dts` explains the
-settings. Each memory size of a board is a build. `scripts/matrix.sh` makes
+settings. Each variant of a board is a build with its own zip. `scripts/matrix.sh` makes
 the list for the Makefile, the scripts and the workflows, and
 `scripts/matrix.sh check` finds an error in the settings. The boards share
 four root file systems, each with its kernel: `flash`, `sd`, `panel` and `usb`
@@ -66,12 +66,11 @@ same on all boards.
 ## Add a board
 
 1. Copy the file of a similar board in `boards/`, and change its settings and
-   its device tree. The build has the name of the file, with the memory size
-   after it when the board has more than one (`MEMORY`).
+   its device tree. The build has the name of the file, with the variant
+   after it when the board has more than one (`VARIANTS`).
 2. Run `scripts/matrix.sh check`, and `scripts/matrix.sh readme`, which writes
    the table in the two READMEs.
 3. Run `make build BOARD=<build>` and `make flash BOARD=<build>`.
-4. When it runs on hardware, add the memory size to `TESTED`.
 
 CI builds the new board without a change of the workflows. More is necessary
 only for hardware that no board has yet:

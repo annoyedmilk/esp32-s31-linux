@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0+
 /* build
 TITLE="ESP32-S31-Korvo-1"
-MEMORY="n16r16"
+VARIANTS="n16r16"
 ROOTFS=panel
 # The panel uses the pins of the native USB: no usb.
 CONSOLE="uart lcd"
@@ -12,7 +12,6 @@ PANEL_CLOCK=18000000
 PANEL_H="40 40 48"
 PANEL_V="23 32 13"
 PANEL_DISP=38
-TESTED="n16r16"
 */
 /*
  * ESP32-S31-Korvo-1: 800x480 RGB panel, microSD slot, USB 2.0 host port

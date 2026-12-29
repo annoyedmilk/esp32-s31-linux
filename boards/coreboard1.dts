@@ -1,10 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0+
 /* build
 TITLE="ESP32-S31-Function-CoreBoard-1"
-MEMORY="n16r16"
+VARIANTS="n16r16"
 ROOTFS=usb
 CONSOLE="uart usb"
-TESTED="n16r16"
 */
 /*
  * ESP32-S31-Function-CoreBoard-1, with the ESP32-S31-WROOM-3-N16R16V module:

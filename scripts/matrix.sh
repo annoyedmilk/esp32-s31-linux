@@ -24,26 +24,24 @@ die() {
 # Set the variables of the board $1: the lines from "/* build" to "*/".
 settings() {
 	# shellcheck disable=SC2034
-	TITLE='' MEMORY='' ROOTFS='' CONSOLE='' TESTED='' PORT_NOTE=''
+	TITLE='' VARIANTS='' ROOTFS='' CONSOLE='' PORT_NOTE=''
 	PANEL_CLOCK='' PANEL_H='' PANEL_V='' PANEL_DISP=''
 	eval "$(awk '/^\*\/$/ { exit } on; /^\/\* build$/ { on = 1 }' "boards/$1.dts")"
 }
 
-# Lines of BUILD BOARD MEMORY.
+# Lines of BUILD BOARD VARIANT.
 builds() {
 	for DTS in boards/*.dts; do
 		(
 			board=$(basename "$DTS" .dts)
 			settings "$board"
 			# shellcheck disable=SC2086
-			set -- $MEMORY
-			[ $# -gt 0 ] || die "$DTS has no MEMORY"
-			for m; do
-				if [ $# = 1 ]; then
-					echo "$board $board $m"
-				else
-					echo "$board-$m $board $m"
-				fi
+			set -- $VARIANTS
+			[ $# -gt 0 ] || die "$DTS has no VARIANTS"
+			for v; do
+				build=$board-$v
+				[ $# -gt 1 ] || build=$board
+				echo "$build $board $v"
 			done
 		)
 	done
@@ -54,16 +52,16 @@ load() {
 	line=$(builds | grep "^$1 ") || die "no build $1: see scripts/matrix.sh list"
 	# shellcheck disable=SC2086
 	set -- $line
-	BUILD=$1 MEM=$3
+	BUILD=$1 VARIANT=$3
 	# env_of prints some of these for the other scripts.
 	# shellcheck disable=SC2034
 	DTS=boards/$2.dts DISK_TEXT='' ROOTARGS=''
 	settings "$2"
-	case $MEM in
+	case $VARIANT in
 	n16r16 | n16r32 | n32r16 | n32r32) ;;
-	*) die "$BUILD: unknown MEMORY $MEM" ;;
+	*) die "$BUILD: unknown variant $VARIANT" ;;
 	esac
-	FLASH_MB=${MEM#n} PSRAM_MB=${MEM#*r}
+	FLASH_MB=${VARIANT#n} PSRAM_MB=${VARIANT#*r}
 	FLASH_MB=${FLASH_MB%r*}
 	[ -f "rootfs/$ROOTFS.conf" ] || die "$BUILD: no rootfs/$ROOTFS.conf"
 	# shellcheck source=rootfs/sd.conf
@@ -71,14 +69,11 @@ load() {
 	PARTITIONS=partitions-${ROOT}root$FLASH_MB.csv
 	# With the root on a disk, 16 MB of flash are enough.
 	[ "$ROOT" = flash ] || PARTITIONS=partitions-diskroot16.csv
-	STATUS=community
-	# shellcheck disable=SC2034
-	case " $TESTED " in *" $MEM "*) STATUS=tested ;; esac
-	USB_CONSOLE=0 LCD=0 consoles=
+	USB_CONSOLE=0 LCD=0 SECONDARY=NONE consoles=
 	for c in $CONSOLE; do
 		case $c in
 		uart) tty=ttyS0,115200 ;;
-		usb) tty=ttyGS0 USB_CONSOLE=1 ;;
+		usb) tty=ttyGS0 USB_CONSOLE=1 SECONDARY=USB_SERIAL_JTAG ;;
 		lcd) tty=tty0 LCD=1 ;;
 		*) die "$BUILD: unknown CONSOLE $c" ;;
 		esac
@@ -91,7 +86,7 @@ load() {
 
 env_of() {
 	load "$1"
-	for v in BUILD TITLE STATUS ROOTFS ROOT DISK_TEXT PORT_NOTE DTS CONSOLE USB_CONSOLE \
+	for v in BUILD TITLE ROOTFS ROOT DISK_TEXT PORT_NOTE DTS CONSOLE USB_CONSOLE \
 		LCD FLASH_MB PSRAM_MB PARTITIONS BOOTARGS; do
 		eval "echo \"$v='\$$v'\""
 	done
@@ -111,25 +106,19 @@ sdkconfig() {
 CONFIG_ESPTOOLPY_FLASHSIZE_${FLASH_MB}MB=y
 CONFIG_PARTITION_TABLE_CUSTOM_FILENAME="$PARTITIONS"
 CONFIG_S31_LINUX_PSRAM_MB=$PSRAM_MB
+CONFIG_ESP_CONSOLE_SECONDARY_$SECONDARY=y
 TXT
-	if [ "$USB_CONSOLE" = 1 ]; then
-		echo CONFIG_ESP_CONSOLE_SECONDARY_USB_SERIAL_JTAG=y
-	else
-		echo CONFIG_ESP_CONSOLE_SECONDARY_NONE=y
-	fi
-	if [ "$LCD" = 1 ]; then
-		echo CONFIG_S31_LINUX_DISPLAY=y
-		echo "CONFIG_S31_LINUX_LCD_PCLK_HZ=$PANEL_CLOCK"
-		echo "CONFIG_S31_LINUX_LCD_DISP_GPIO=$PANEL_DISP"
-		# shellcheck disable=SC2086
-		timing H $PANEL_H
-		# shellcheck disable=SC2086
-		timing V $PANEL_V
-	fi
+	[ "$LCD" = 1 ] || return 0
+	echo CONFIG_S31_LINUX_DISPLAY=y
+	echo "CONFIG_S31_LINUX_LCD_PCLK_HZ=$PANEL_CLOCK"
+	echo "CONFIG_S31_LINUX_LCD_DISP_GPIO=$PANEL_DISP"
+	# shellcheck disable=SC2086
+	timing H $PANEL_H
+	# shellcheck disable=SC2086
+	timing V $PANEL_V
 }
 
-# The table of the boards for the README $1, one row for each board.  A check
-# mark is for a board that ran on hardware.
+# The table of the boards for the README $1, one row for each board.
 table() {
 	for DTS in boards/*.dts; do
 		(
@@ -139,7 +128,7 @@ table() {
 			terminal=UART
 			[ "${CONSOLE%% *}" != usb ] || terminal=USB
 			[ "$LCD" = 0 ] || terminal="$terminal, LCD"
-			echo "| $TITLE${TESTED:+ ✅} | \`$board\` | ${DISK_TEXT:-flash} | $terminal |"
+			echo "| $TITLE | \`$board\` | ${DISK_TEXT:-flash} | $terminal |"
 		)
 	done | case $1 in
 	README.md)
@@ -181,9 +170,6 @@ check() {
 				[ $# = 8 ] || die "$build: lcd needs PANEL_CLOCK, _H, _V and _DISP"
 			fi
 			case " $CONSOLE " in *" uart "*) ;; *) die "$build: no uart" ;; esac
-			for m in $TESTED; do
-				case " $MEMORY " in *" $m "*) ;; *) die "$build: TESTED $m is not in MEMORY" ;; esac
-			done
 		)
 	done
 	for f in README.md README.zh-CN.md; do

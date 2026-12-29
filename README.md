@@ -12,17 +12,14 @@ cores at 320 MHz. You get a shell, Wi-Fi, Bluetooth, SSH and USB.
 <!-- boards: "scripts/matrix.sh readme" writes this table -->
 | Board | Build | Linux is on | Log in over |
 | --- | --- | --- | --- |
-| ESP32-S31-Function-CoreBoard-1 ✅ | `coreboard1` | USB stick | UART |
-| ESP32-S31-WROOM modules ✅ | `esp32s31-SIZE` | flash | UART |
+| ESP32-S31-Function-CoreBoard-1 | `coreboard1` | USB stick | UART |
+| ESP32-S31-WROOM modules | `esp32s31-SIZE` | flash | UART |
 | Unexpected Maker FeatherS31[D] | `feathers31d` | flash | USB |
-| ESP32-S31-Korvo-1 ✅ | `korvo1` | microSD card | UART, LCD |
+| ESP32-S31-Korvo-1 | `korvo1` | microSD card | UART, LCD |
 | Waveshare ESP32-S31-Touch-LCD-4.3C | `waveshare-lcd43c` | microSD card | UART, LCD |
 | Waveshare ESP32-S31-Zero | `waveshare-zero-SIZE` | flash | USB |
 | WeAct Studio ESP32-S31-A | `weact-s31a` | microSD card | USB |
 <!-- boards end -->
-
-✅ runs on hardware (the modules with `n16r16`). The other builds are new:
-please open an issue and tell how it goes.
 
 SIZE is the memory of your module: `n16r16` is 16 MB of flash and 16 MB of
 PSRAM. There are also `n32r16`, `n16r32` and, for the Zero, `n32r32`. Smaller

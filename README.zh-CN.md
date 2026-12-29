@@ -14,17 +14,14 @@
 <!-- boards: "scripts/matrix.sh readme" writes this table -->
 | 开发板 | 构建 | Linux 位于 | 登录方式 |
 | --- | --- | --- | --- |
-| ESP32-S31-Function-CoreBoard-1 ✅ | `coreboard1` | U 盘 | UART |
-| ESP32-S31-WROOM 模组 ✅ | `esp32s31-SIZE` | Flash | UART |
+| ESP32-S31-Function-CoreBoard-1 | `coreboard1` | U 盘 | UART |
+| ESP32-S31-WROOM 模组 | `esp32s31-SIZE` | Flash | UART |
 | Unexpected Maker FeatherS31[D] | `feathers31d` | Flash | USB |
-| ESP32-S31-Korvo-1 ✅ | `korvo1` | microSD 卡 | UART, LCD |
+| ESP32-S31-Korvo-1 | `korvo1` | microSD 卡 | UART, LCD |
 | Waveshare ESP32-S31-Touch-LCD-4.3C | `waveshare-lcd43c` | microSD 卡 | UART, LCD |
 | Waveshare ESP32-S31-Zero | `waveshare-zero-SIZE` | Flash | USB |
 | WeAct Studio ESP32-S31-A | `weact-s31a` | microSD 卡 | USB |
 <!-- boards end -->
-
-✅ 表示已在硬件上运行（模组为 `n16r16`）。其他构建是新的：
-请提交 issue 告知结果。
 
 SIZE 是模组的存储容量：`n16r16` 表示 16 MB Flash 和 16 MB PSRAM。
 另有 `n32r16`、`n16r32`，Zero 还有 `n32r32`。容量更小的模组不能使用。
