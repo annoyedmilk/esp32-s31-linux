@@ -40,6 +40,7 @@ Each version, newest first. The update notes come first in each version.
 - The two cores can no longer block each other in the L1 D-cache: the loader
   does not use the arbiter mode with this fault of the chip.
 - The loader also starts on chips with eFuse block revision 1.x.
+- Fixes in the Thread radio for acknowledgements and for timed frames.
 - The kernel log names the UART after the ESP32-S31, not the ESP32-S3.
 
 ## v1.0.0

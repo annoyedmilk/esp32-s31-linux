@@ -1,0 +1,30 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: zwx <zhangwenxu@espressif.com>
+Date: Thu, 17 Dec 2026 15:32:10 +0800
+Subject: [PATCH] fix(ieee802154): check RxOnWhenIdle for immediate ACKs
+
+When RxOnWhenIdle is disabled, the radio goes idle after an immediate
+ACK. Returning early from ieee802154_receive() would drop the RX
+request. Use the same early return condition for both ACK types.
+
+Upstream: 9393996141e (master)
+---
+ components/ieee802154/driver/esp_ieee802154_dev.c | 5 +++--
+ 1 file changed, 3 insertions(+), 2 deletions(-)
+
+diff --git a/components/ieee802154/driver/esp_ieee802154_dev.c b/components/ieee802154/driver/esp_ieee802154_dev.c
+index 11bf582d848..35ab64a836d 100644
+--- a/components/ieee802154/driver/esp_ieee802154_dev.c
++++ b/components/ieee802154/driver/esp_ieee802154_dev.c
+@@ -1068,8 +1068,9 @@ IEEE802154_STATIC void rx_init(void)
+ 
+ esp_err_t ieee802154_receive(void)
+ {
+-    if ((s_ieee802154_state == IEEE802154_STATE_RX || s_ieee802154_state == IEEE802154_STATE_TX_ACK ||
+-         (s_ieee802154_state == IEEE802154_STATE_TX_ENH_ACK && ieee802154_pib_get_rx_when_idle())) &&
++    if ((s_ieee802154_state == IEEE802154_STATE_RX ||
++         ((s_ieee802154_state == IEEE802154_STATE_TX_ACK || s_ieee802154_state == IEEE802154_STATE_TX_ENH_ACK) &&
++          ieee802154_pib_get_rx_when_idle())) &&
+         !ieee802154_pib_is_pending()) {
+         // RX is already active or will resume after the ACK.
+         return ESP_OK;

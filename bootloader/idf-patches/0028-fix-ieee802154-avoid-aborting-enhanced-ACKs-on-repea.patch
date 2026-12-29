@@ -1,0 +1,35 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: zwx <zhangwenxu@espressif.com>
+Date: Tue, 15 Dec 2026 15:30:45 +0800
+Subject: [PATCH] fix(ieee802154): avoid aborting enhanced ACKs on repeated
+ receive calls
+
+During cross-channel CSL, the RCP can already be back on the PAN
+channel when the host requests RX again. Restarting RX can abort
+an enhanced ACK and cause the child to retransmit its ping reply.
+
+Let the ACK finish when RX will resume automatically and no PIB
+update is pending.
+
+Upstream: b27a636386b (master)
+---
+ components/ieee802154/driver/esp_ieee802154_dev.c | 6 ++++--
+ 1 file changed, 4 insertions(+), 2 deletions(-)
+
+diff --git a/components/ieee802154/driver/esp_ieee802154_dev.c b/components/ieee802154/driver/esp_ieee802154_dev.c
+index b343bcb3799..11bf582d848 100644
+--- a/components/ieee802154/driver/esp_ieee802154_dev.c
++++ b/components/ieee802154/driver/esp_ieee802154_dev.c
+@@ -1068,8 +1068,10 @@ IEEE802154_STATIC void rx_init(void)
+ 
+ esp_err_t ieee802154_receive(void)
+ {
+-    if (((s_ieee802154_state == IEEE802154_STATE_RX) || (s_ieee802154_state == IEEE802154_STATE_TX_ACK)) && (!ieee802154_pib_is_pending())) {
+-        // already in rx state, don't abort current rx operation
++    if ((s_ieee802154_state == IEEE802154_STATE_RX || s_ieee802154_state == IEEE802154_STATE_TX_ACK ||
++         (s_ieee802154_state == IEEE802154_STATE_TX_ENH_ACK && ieee802154_pib_get_rx_when_idle())) &&
++        !ieee802154_pib_is_pending()) {
++        // RX is already active or will resume after the ACK.
+         return ESP_OK;
+     }
+     IEEE802154_RF_ENABLE();
