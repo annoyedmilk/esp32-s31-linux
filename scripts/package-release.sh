@@ -73,28 +73,32 @@ $esptool --chip esp32s31 merge-bin -o "$stage/flash.bin" $args
 port="UART port"
 [ "${CONSOLE%% *}" != usb ] || port="native USB port (USB Serial/JTAG)"
 disk_step=
-update="Write the new flash.bin as in step 2.  Your files and settings stay."
+update="Write the new flash.bin as in step 3.  Your files and settings stay."
 if [ "$ROOT" = disk ]; then
 	cp "build/rootfs/$ROOTFS/disk.img.xz" "$stage/"
 	disk_step="
-Write disk.img.xz to a $DISK_TEXT with Etcher (https://etcher.io/),
-   which opens the file as it is.  This erases the $DISK_TEXT.  Then put it
-   into the board.  On Linux, also with dd:
+Write disk.img.xz to a $DISK_TEXT with Etcher (https://etcher.io/).
+   This erases the $DISK_TEXT.  Then put it into the board.
+   On Linux, you can also use dd:
      xz -dc disk.img.xz | sudo dd of=/dev/sdX bs=4M conv=fsync"
-	update="Write flash.bin and disk.img.xz of the same release.  The disk image erases
-your files and settings: copy them first."
+	update="The new disk image erases your files and settings, so copy them first.  Then
+write flash.bin and disk.img.xz of the same release."
 fi
 # awk numbers the lines that do not start with a space.
-steps="Install the tested esptool:  pip install \"esptool==$esptool_version\"
-Connect the $port of the board and flash:
-${PORT_NOTE:+   $PORT_NOTE
-}     esptool --chip esp32s31 -p PORT -b 921600 write-flash 0x0 flash.bin$disk_step
-Open a terminal on the same port at 115200 baud and push reset.
-   You are root."
+steps="Install the flash tool:
+     pip install \"esptool==$esptool_version\"
+Connect the $port of the board to your computer.${PORT_NOTE:+
+   $PORT_NOTE}
+Flash the board.  Replace PORT with your port:
+     esptool --chip esp32s31 -p PORT -b 921600 write-flash 0x0 flash.bin$disk_step
+Open a terminal on the same port at 115200 baud, then press reset.
+   When you see \"=== ESP32-S31 Linux / Buildroot ===\", you're logged in
+   as root."
 if [ "$VARIANT" = emulator ]; then
 	steps="Open https://espressif.github.io/esp-emulator/
-Select the chip ESP32-S31, choose flash.bin as the firmware and push Run.
-Wait: the boot can take 10 minutes.  You are root.  There is no Bluetooth."
+Select the chip ESP32-S31, choose flash.bin as the firmware and press Run.
+Wait for the prompt.  This can take 10 minutes.  You're logged in as root.
+   Bluetooth doesn't work in the emulator."
 	update="Load the new flash.bin as in step 2."
 fi
 cat > "$stage/INSTALL.txt" <<TXT
@@ -108,15 +112,15 @@ $(echo "$steps" | awk '/^[^ ]/ { $0 = ++n ". " $0 } 1')
 Update
 ------
 $update
-Read the update notes first:
+Before you start, read what changed:
 https://github.com/annoyedmilk/esp32-s31-linux/releases/tag/$version
 
-More
-----
-Wi-Fi, SSH and all other steps:
+Learn more
+----------
+Connect to Wi-Fi, log in with SSH, and more:
 https://github.com/annoyedmilk/esp32-s31-linux/blob/$version/docs/usage.md
-Licence texts and sources: esp32s31-linux-$version-licenses.tar.xz and
-esp32s31-linux-$version-sources.tar of the same release.
+The licence texts and the sources are in the same release:
+esp32s31-linux-$version-licenses.tar.xz and esp32s31-linux-$version-sources.tar
 TXT
 
 # The time of the commit, a fixed order and no owner: the zip is reproducible.
