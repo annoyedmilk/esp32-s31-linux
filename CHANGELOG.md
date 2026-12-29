@@ -39,6 +39,7 @@ Each version, newest first. The update notes come first in each version.
 - The loader supports the W25Q128JV flash of the FeatherS31[D].
 - The two cores can no longer block each other in the L1 D-cache: the loader
   does not use the arbiter mode with this fault of the chip.
+- The loader also starts on chips with eFuse block revision 1.x.
 - The kernel log names the UART after the ESP32-S31, not the ESP32-S3.
 
 ## v1.0.0
