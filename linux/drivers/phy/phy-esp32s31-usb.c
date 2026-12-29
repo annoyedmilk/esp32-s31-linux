@@ -5,8 +5,8 @@
  * ESP32-S31 integrated USB 2.0 UTMI PHY
  *
  * The register sequence is the same as ESP-IDF usb_utmi_hal_init() and
- * usb_phy_otg_set_mode(..., USB_OTG_MODE_HOST).  The PHY and the DWC2 core
- * use the same clock and reset controls, so this provider sets both.
+ * usb_phy_otg_set_mode().  The PHY and the DWC2 core use the same clock and
+ * reset controls, so this provider sets both.
  */
 
 #include <linux/bitops.h>
