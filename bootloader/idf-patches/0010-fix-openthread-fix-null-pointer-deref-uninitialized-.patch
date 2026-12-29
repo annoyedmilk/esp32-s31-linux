@@ -1,0 +1,26 @@
+From: zwx <zhangwenxu@espressif.com>
+Date: Thu, 2 Jul 2026 15:31:46 +0800
+Subject: [PATCH] fix(openthread): fix null pointer deref, uninitialized
+ struct, and unbounded strcpy in spinel/RCP code
+
+
+Upstream: 4b29feab5d8 (release/v6.1), only the files that the loader compiles
+---
+ .../openthread/src/ncp/esp_openthread_ncp.cpp      |    4 ++++
+ 1 file changed, 4 insertions(+)
+
+diff --git a/components/openthread/src/ncp/esp_openthread_ncp.cpp b/components/openthread/src/ncp/esp_openthread_ncp.cpp
+index 3852c9a8349..83b827ac475 100644
+--- a/components/openthread/src/ncp/esp_openthread_ncp.cpp
++++ b/components/openthread/src/ncp/esp_openthread_ncp.cpp
+@@ -179,6 +179,10 @@ otError NcpBase::VendorSetPropertyHandler(spinel_prop_key_t aPropKey)
+ 
+         int32_t pending_mode = 0;
+         mDecoder.ReadInt32(pending_mode);
++        if (pending_mode < ESP_IEEE802154_AUTO_PENDING_DISABLE || pending_mode > ESP_IEEE802154_AUTO_PENDING_ZIGBEE) {
++            error = OT_ERROR_INVALID_ARGS;
++            break;
++        }
+         esp_ieee802154_set_pending_mode(static_cast<esp_ieee802154_pending_mode_t>(pending_mode));
+         break;
+     }

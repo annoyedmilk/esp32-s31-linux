@@ -1,0 +1,75 @@
+From: Chen Chen <chenchen@espressif.com>
+Date: Wed, 5 Aug 2026 17:42:03 +0800
+Subject: [PATCH] fix(spi_flash): keep program and erase paths in IRAM
+
+
+Upstream: 86c3a1fbc72 (release/v6.1), only the files that the loader compiles
+---
+ .../esp32s31/include/hal/spimem_flash_ll.h         |    4 ++++
+ components/esp_hal_mspi/spi_flash_hal_common.inc   |    1 +
+ components/spi_flash/linker.lf                     |    4 ++++
+ 3 files changed, 9 insertions(+)
+
+diff --git a/components/esp_hal_mspi/esp32s31/include/hal/spimem_flash_ll.h b/components/esp_hal_mspi/esp32s31/include/hal/spimem_flash_ll.h
+index d01bb960711..a159d4294ef 100644
+--- a/components/esp_hal_mspi/esp32s31/include/hal/spimem_flash_ll.h
++++ b/components/esp_hal_mspi/esp32s31/include/hal/spimem_flash_ll.h
+@@ -76,6 +76,7 @@ static inline bool spimem_flash_ll_cmd_is_done(const spi_mem_dev_t *dev)
+  *
+  * @param dev Beginning address of the peripheral registers.
+  */
++__attribute__((always_inline))
+ static inline void spimem_flash_ll_erase_chip(spi_mem_dev_t *dev)
+ {
+     dev->cmd.flash_ce = 1;
+@@ -86,6 +87,7 @@ static inline void spimem_flash_ll_erase_chip(spi_mem_dev_t *dev)
+  *
+  * @param dev Beginning address of the peripheral registers.
+  */
++__attribute__((always_inline))
+ static inline void spimem_flash_ll_erase_sector(spi_mem_dev_t *dev)
+ {
+     dev->ctrl.val = 0;
+@@ -97,6 +99,7 @@ static inline void spimem_flash_ll_erase_sector(spi_mem_dev_t *dev)
+  *
+  * @param dev Beginning address of the peripheral registers.
+  */
++__attribute__((always_inline))
+ static inline void spimem_flash_ll_erase_block(spi_mem_dev_t *dev)
+ {
+     dev->cmd.flash_be = 1;
+@@ -434,6 +437,7 @@ static inline void spimem_flash_ll_set_buffer_data(spi_mem_dev_t *dev, const voi
+  * @param buffer Buffer holding the data to program
+  * @param length Length to program.
+  */
++__attribute__((always_inline))
+ static inline void spimem_flash_ll_program_page(spi_mem_dev_t *dev, const void *buffer, uint32_t length)
+ {
+     dev->user.usr_dummy = 0;
+diff --git a/components/esp_hal_mspi/spi_flash_hal_common.inc b/components/esp_hal_mspi/spi_flash_hal_common.inc
+index 28120a7612b..770e637c33f 100644
+--- a/components/esp_hal_mspi/spi_flash_hal_common.inc
++++ b/components/esp_hal_mspi/spi_flash_hal_common.inc
+@@ -24,6 +24,7 @@
+ #define ADDRESS_MASK_24BIT 0xFFFFFF
+ #define COMPUTE_DUMMY_CYCLELEN(host, base)    ((base) + ((spi_flash_hal_context_t*)host)->extra_dummy)
+ 
++__attribute__((always_inline))
+ static inline spi_dev_t *get_spi_dev(spi_flash_host_inst_t *host)
+ {
+     return ((spi_flash_hal_context_t*)host)->spi;
+diff --git a/components/spi_flash/linker.lf b/components/spi_flash/linker.lf
+index 64f1d2e797b..0ce868cf029 100644
+--- a/components/spi_flash/linker.lf
++++ b/components/spi_flash/linker.lf
+@@ -97,6 +97,10 @@ entries:
+         if SOC_GPSPI_SUPPORTED = y && IDF_TARGET_ESP32 = n:
+             spi_flash_hal_gpspi (noflash)
+     if SPI_FLASH_ROM_IMPL = n && APP_BUILD_TYPE_PURE_RAM_APP = n:
++        spi_flash_hal_iram: spi_flash_hal_program_page (noflash)
++        spi_flash_hal_iram: spi_flash_hal_erase_chip (noflash)
++        spi_flash_hal_iram: spi_flash_hal_erase_sector (noflash)
++        spi_flash_hal_iram: spi_flash_hal_erase_block (noflash)
+         spi_flash_hal_iram: spi_flash_hal_enter_dpd_mode (noflash)
+         spi_flash_hal_iram: spi_flash_hal_exit_dpd_mode (noflash)
+         spi_flash_hal_iram: spi_flash_hal_poll_cmd_done (noflash)
