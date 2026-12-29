@@ -122,7 +122,7 @@ maintenance and the FPU.
 
 | Item | Value |
 | --- | --- |
-| Harts | 2 × RV32 at 320 MHz: `rv32imafc` + Zba/Zbb/Zbs, Zc*, vendor extensions. The kernel is compiled with Zba/Zbb/Zbs (`patches/0020`). |
+| Harts | 2 × RV32 at 320 MHz: `rv32imafc` + Zba/Zbb/Zbs, Zc*, vendor extensions. The kernel is compiled with Zba/Zbb/Zbs (`patches/0018`). |
 | Privilege modes | M, S, U. Sv32 MMU. |
 | FPU | F only, no D. Linux supports an FPU only with D, so the FPU stays off. Floating point still works, only slower, because the userspace does it in software (soft-float). See "The FPU". |
 | I-cache | 32 KiB for each hart, 2-way, 64-byte lines: 256 sets, address bits 13:6 select the set. See "The instruction cache". |
@@ -421,7 +421,7 @@ Without it, the work waits for the next tick. With `NO_HZ_IDLE`, the kernel can
 then deadlock when the only task that can run waits for the work. Tiny SRCU
 does this when it replaces the boot console. CLIC input 1 accepts IP writes but
 doesn't arbitrate on this revision. So the driver uses external input 16 as a
-software interrupt (`patches/0005`).
+software interrupt (`patches/0003`).
 
 ## Cache and DMA
 
@@ -436,7 +436,7 @@ Zicbom, so Linux maintains the caches through a cache controller.
   for `dma_alloc_coherent()`.
 - **Streaming DMA uses the sync engine** through
   `riscv_noncoherent_register_cache_ops()`. `setup_arch()` turns on
-  non-coherent DMA early (`patches/0006`), because slab gets its alignment
+  non-coherent DMA early (`patches/0004`), because slab gets its alignment
   from `dma_get_cache_alignment()` before the initcalls. The SBI call is most
   of the cost of a sync: an empty call takes 1.9 µs, and the write-back of one
   frame takes 3.3 µs (v1.0.0). A sync in S-mode can save at most the 1.9 µs,
@@ -480,7 +480,7 @@ A measurement from user space shows the effect: a write, a flush with `fence.i`
 and a call of the same address gave the old code in 292 of 300 runs.
 
 So `local_flush_icache_all()` asks OpenSBI to write the D-cache back and to
-invalidate the I-cache of the hart (`patches/0009`, vendor SBI function 4). For
+invalidate the I-cache of the hart (`patches/0007`, vendor SBI function 4). For
 a new user code page, `flush_icache_pte()` gives only the range of the folio
 (same patch). A test that changes the code in a file page, maps it again and
 calls it gets the new code. Without a new mapping, there is no sync, and the
@@ -516,7 +516,7 @@ Follow two rules when you use uncached memory:
   DMA pool in internal SRAM, so the stock driver works.
 - **USB (DWC2).** Buffer DMA works through the sync engine. Descriptor DMA stays
   off. The reset FIFO sizes are larger than the 896-word FIFO RAM, so the driver
-  sets smaller ones (`patches/0004`). The DWC2 register window must include the
+  sets smaller ones (`patches/0002`). The DWC2 register window must include the
   FIFO windows at `0x1000 × (channel + 1)`.
 
 ## The instruction cache
@@ -565,7 +565,7 @@ slow the Wi-Fi of hart 0 (iperf3 RX 35.0 against 34.6 Mbit/s with the same loop
 in PSRAM).
 
 So the port runs the trap code from SRAM (`CONFIG_RISCV_TRAP_SRAM`,
-`patches/0018`), and the trap path doesn't depend on the layout of the kernel.
+`patches/0016`), and the trap path doesn't depend on the layout of the kernel.
 It works like this:
 
 1. The linker puts the entry, irqentry, noinstr and cpuidle text (3.1 KiB) at
@@ -588,7 +588,7 @@ the pipe round trip didn't change (v1.0.0).
 ### The hot text
 
 The rest of the kernel stays in PSRAM, so the port links the hottest functions
-next to each other (`CONFIG_RISCV_HOT_TEXT`, `patches/0023` and `0024`). First
+next to each other (`CONFIG_RISCV_HOT_TEXT`, `patches/0021` and `0022`). First
 in `.text` are the kernel functions of the pipe round trip. Then come the plain
 `.text` of the assembly files (the user copy, `memcpy`) and the scheduler text.
 This is 38 KiB, of which approximately 3 KiB run in each round trip.
@@ -970,11 +970,11 @@ The device mode needed these changes:
 
 - **The role.** In peripheral mode, dwc2 gates the clock after its probe. When
   the gadget starts and the clock is on again, the core has lost its forced
-  device mode, and the PC never sees the device. Patch 0026 sets the mode again.
+  device mode, and the PC never sees the device. Patch 0024 sets the mode again.
 - **The PHY.** The pull-downs of the data lines are for a host only
   (`esp,device-mode`).
 - **The FIFOs** use 800 of the 896 words. The core has no descriptor DMA, and
-  the gadget copies with the CPU (patch 0004).
+  the gadget copies with the CPU (patch 0002).
 
 ## The flash root without a card
 
@@ -1104,7 +1104,7 @@ This table shows the first file to open for each topic.
 | M-mode setup | `opensbi/platform/esp32s31/platform.c` |
 | Interrupt entry | `handle_exception` in `arch/riscv/kernel/entry.S`, `linux/patches/0001` |
 | Interrupt controller | `linux/drivers/irqchip/irq-esp32s31-clic.c` |
-| DMA coherency | `linux/drivers/cache/esp32s31-cache.c`, `linux/patches/0006` |
+| DMA coherency | `linux/drivers/cache/esp32s31-cache.c`, `linux/patches/0004` |
 | Wi-Fi transport | `shared/esp32s31-hosted-shm.h` |
 | Bluetooth for Home Assistant | `tools/ble-ha/` (the proxy, Improv, an ATT server on the HCI user channel) |
 | The flash root | `bootloader/components/esp_hosted/shm_flash.c`, `linux/drivers/net/wireless/espressif/esp_hosted/esp_shm_flash.c` |
@@ -1114,7 +1114,7 @@ This table shows the first file to open for each topic.
 | Clocks and resets | `linux/drivers/clk/clk-esp32s31.c` |
 | The consoles | `linux/drivers/tty/serial/esp32_uart.c` (the UART), `linux/drivers/tty/serial/esp32s31_usb_serial.c` (the native USB) |
 | Ethernet to a PC | `linux/arch/riscv/boot/dts/espressif/usb-gadget.dtsi`, `br2-external/board/esp32s31/linux-gadget.fragment`, `br2-external/board/esp32s31/rootfs-overlay-gadget/etc/init.d/S41usb-gadget` |
-| Kernel memory | `br2-external/board/esp32s31/linux.config`, `linux/patches/0021`, `0022` |
+| Kernel memory | `br2-external/board/esp32s31/linux.config`, `linux/patches/0019`, `0020` |
 | The firewall | `br2-external/board/esp32s31/rootfs-overlay/etc/nftables.conf` |
 | The time | `br2-external/board/esp32s31/rootfs-overlay/usr/share/udhcpc/default.script.d/ntp`, `etc/init.d/S01clock.sh` |
 | WireGuard | `br2-external/board/esp32s31/rootfs-overlay/etc/init.d/S42wireguard`, `/etc/default/wireguard` |
