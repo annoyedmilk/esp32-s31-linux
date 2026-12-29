@@ -1,0 +1,62 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Guillaume Souchere <guillaume.souchere@espressif.com>
+Date: Thu, 8 Oct 2026 11:57:13 +0200
+Subject: [PATCH] fix(esp_system): wait for the cache sync engine before the
+ restart on S31
+
+The two cores share the cache sync engine.  Cache_WriteBack_All() in
+esp_restart() faults when the engine is still busy with a writeback or
+an invalidate of the other core.  Wait until it is idle.  The RTC
+watchdog resets the chip if it never is.
+
+Upstream: e221483ac59 (master)
+Backport: only the wait for the ESP32-S31.  The change of the order of
+stall and reset is for the dual-core mode.
+---
+ .../port/soc/esp32s31/system_internal.c       | 20 +++++++++++++++++++
+ 1 file changed, 20 insertions(+)
+
+diff --git a/components/esp_system/port/soc/esp32s31/system_internal.c b/components/esp_system/port/soc/esp32s31/system_internal.c
+index 2edeedcdde0..94d3c4ee99b 100644
+--- a/components/esp_system/port/soc/esp32s31/system_internal.c
++++ b/components/esp_system/port/soc/esp32s31/system_internal.c
+@@ -25,6 +25,7 @@
+ #include "hal/wdt_hal.h"
+ #endif
+ #include "esp_private/cache_err_int.h"
++#include "soc/cache_reg.h"
+ #include "hal/uart_ll.h"
+ #include "hal/gdma_ll.h"
+ #include "hal/axi_dma_ll.h"
+@@ -139,12 +140,31 @@ void esp_system_reset_modules_on_exit(void)
+     SET_PERI_REG_MASK(HP_SYSTEM_ECC_MEM_LP_CTRL_REG, HP_SYSTEM_ECC_MEM_LP_FORCE_CTRL);
+ }
+ 
++/* Mask of the mutually-exclusive sync-operation "enable" bits in CACHE_SYNC_CTRL_REG.
++ * Each bit is self-clearing: hardware clears it once the operation finishes, so a
++ * non-zero value means the shared cache sync engine is still busy. */
++#define CACHE_SYNC_BUSY_MASK (CACHE_INVALIDATE_ENA | CACHE_CLEAN_ENA | \
++                              CACHE_WRITEBACK_ENA | CACHE_WRITEBACK_INVALIDATE_ENA)
++
++static inline void IRAM_ATTR esp_restart_wait_cache_sync_idle(void)
++{
++    // The cache sync engine is shared between both cores. If the other core was in the
++    // middle of a writeback/invalidate when it was stalled, that operation is still
++    // running autonomously in hardware. Writing the sync registers (e.g. CACHE_SYNC_ADDR_REG
++    // inside Cache_WriteBack_All()) while the engine is busy triggers a store access fault.
++    // Wait for the in-flight operation to finish first. No timeout: the RTC watchdog armed
++    // in esp_restart_noos() resets the chip if the engine never goes idle.
++    while ((REG_READ(CACHE_SYNC_CTRL_REG) & CACHE_SYNC_BUSY_MASK) != 0) {
++    }
++}
++
+ static void IRAM_ATTR __attribute__((noinline, noreturn)) esp_restart_noos_inner(void)
+ {
+     const uint32_t core_id = esp_cpu_get_core_id();
+ 
+     // Disable cache
+ #if CONFIG_SPIRAM
++    esp_restart_wait_cache_sync_idle();
+     Cache_WriteBack_All(CACHE_MAP_L1_DCACHE);
+ #endif
+ 
