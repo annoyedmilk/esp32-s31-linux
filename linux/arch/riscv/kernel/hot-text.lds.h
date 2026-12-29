@@ -29,7 +29,6 @@
 	*(.text.update_curr.constprop.0)
 	*(.text.ttwu_do_activate.constprop.0)
 	*(.text.wakeup_preempt)
-	*(.text.requeue_delayed_entity)
 	*(.text.__update_load_avg_se)
 	*(.text.wakeup_preempt_fair)
 	*(.text.pick_task_fair)
