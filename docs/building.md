@@ -2,36 +2,68 @@
 
 English | [简体中文](building.zh-CN.md)
 
-## What you need
+You can build Linux for your board on a Mac or on a Linux PC. Do this if you want
+to change something. To only use Linux, download a
+[release](https://github.com/annoyedmilk/esp32-s31-linux/releases) instead.
 
-A macOS or a Linux host with:
+## Get your computer ready
 
-- GNU make and `dtc`, the device tree compiler (on macOS:
-  `brew install make dtc`).
-- ESP-IDF at `~/esp/esp-idf`, at the commit in `bootloader/esp-idf.version`,
-  with the `riscv32-esp-elf` toolchain, the ESP-Hosted patches and the
-  backports (`make bootloader` gives the command).
-- esptool at the version in `bootloader/esptool.version`, in the Python
-  environment of ESP-IDF (`make check` gives the command).
-- On macOS, the Apple `container` CLI: Buildroot does not run on macOS, but in
-  the Debian image from `container/Containerfile`. Run
-  `container system start`, then `make container-image`.
-- On Linux, the host packages of Buildroot. `scripts/ci-setup.sh` installs
-  them and ESP-IDF on Ubuntu 24.04.
+On a Mac:
+
+1. Install GNU make and the device tree compiler: `brew install make dtc`
+2. Install the `container` tool from Apple. Buildroot doesn't run on macOS, so it
+   runs in a small Debian system (`container/Containerfile`).
+3. Start it with `container system start`, then run `make container-image`.
+4. Install ESP-IDF in `~/esp/esp-idf`, with the `riscv32-esp-elf` toolchain. Use
+   the commit in `bootloader/esp-idf.version`.
+
+On Ubuntu 24.04, run `scripts/ci-setup.sh`. It installs ESP-IDF and all packages.
+On another Linux, install GNU make, `dtc`, the host packages of Buildroot, and
+ESP-IDF as above.
+
+ESP-IDF also needs our patches, and the esptool version in
+`bootloader/esptool.version`. If one of them is missing, `make bootloader` or
+`make check` shows you the command to run.
 
 ## Build and flash
 
-```sh
-git submodule update --init --recursive
-make check
-make ports
-make build   BOARD=korvo1
-make flash   BOARD=korvo1 FLASH_PORT=/dev/cu.usbserial-XXXX
-make monitor BOARD=korvo1 SERIAL_PORT=/dev/cu.usbserial-XXXX
-```
+This example is for the Korvo-1. For another board, run `make boards` and use the
+name of your build.
 
-`BOARD` selects the build for each target; the default is `esp32s31-n16r16`.
-Files in `local-overlay/` go into the root of all builds. git ignores them.
+1. Get the sources of the other projects, and check your computer:
+
+   ```sh
+   git submodule update --init --recursive
+   make check
+   ```
+
+2. Build everything:
+
+   ```sh
+   make build BOARD=korvo1
+   ```
+
+3. Connect the board and look for its port:
+
+   ```sh
+   make ports
+   ```
+
+4. Flash the board, then open its terminal. Replace the port with yours:
+
+   ```sh
+   make flash   BOARD=korvo1 FLASH_PORT=/dev/cu.usbserial-XXXX
+   make monitor BOARD=korvo1 SERIAL_PORT=/dev/cu.usbserial-XXXX
+   ```
+
+5. If your board starts from a microSD card or a USB stick,
+   [write the disk](#write-the-disk) too.
+
+If you leave out `BOARD`, you build `esp32s31-n16r16`.
+
+To put your own files into Linux, save them in `local-overlay/`. For example,
+`local-overlay/etc/motd` becomes `/etc/motd` on the board. All your builds get
+these files, and git ignores them.
 
 | Target | Use |
 | --- | --- |
@@ -44,6 +76,8 @@ Files in `local-overlay/` go into the root of all builds. git ignores them.
 | `make monitor` | Reset the board, wait for the banner, and stay open as a terminal. `Ctrl-]` exits. Set `RESET_PORT` if the RTS line of `SERIAL_PORT` cannot reset the board |
 | `make rootfs-clean ROOTFS=...` | Remove the Buildroot output of a root file system, for a build from the start |
 
+You find the results here:
+
 | Output | Where |
 | --- | --- |
 | The loader, OpenSBI and the device tree | `build/<build>/` |
@@ -51,31 +85,42 @@ Files in `local-overlay/` go into the root of all builds. git ignores them.
 | The disk image | `build/rootfs/<rootfs>/buildroot/sdcard.img` |
 | Buildroot, on a Linux host | `build/br/` |
 
-## The disk
+## Write the disk
 
-These targets need macOS. They erase data and ask first. On Linux, write
-`sdcard.img` with `dd`.
+*Only on a Mac.* On Linux, write `sdcard.img` with `dd`.
+
+Put the microSD card or the USB stick into your Mac, and find its name with
+`diskutil list external`. Then choose one of these commands. They erase data, so
+they ask you first.
 
 | Target | Use |
 | --- | --- |
-| `make sdwrite SD_DISK=/dev/diskN` | Write the disk image to a microSD card or a stick |
-| `make sdpart SD_DISK=/dev/diskN` | Lay out a large disk |
-| `make sdroot SD_DISK=/dev/diskN` | Write only the root partition, for an update |
+| `make sdwrite SD_DISK=/dev/diskN` | Write the whole disk. This is right for a new card or stick |
+| `make sdroot SD_DISK=/dev/diskN` | Replace only Linux, for an update. The FAT partition stays |
+| `make sdpart SD_DISK=/dev/diskN` | Use all the space of a large disk |
 
-## The console from a script
+## Control the board from a script
 
-`scripts/reset-monitor.py --port PORT --no-reset --success-pattern "" --cmd COMMAND`
-runs shell commands on the console and stops at the first command that fails.
+`scripts/reset-monitor.py` runs commands on the board through the terminal. It
+stops at the first command that fails:
 
-The Korvo-1 resets each time its UART port opens.
-`scripts/reset-monitor.py --port PORT --serve 2217` keeps the port open; then
-use `rfc2217://localhost:2217` as the port of the script and of
-`make monitor`. The board resets only on an RTS pulse, and the script prints
-the time from the reset to the banner. Stop the server to flash.
+```sh
+scripts/reset-monitor.py --port PORT --no-reset --success-pattern "" --cmd COMMAND
+```
 
-## The checks
+**If your board is the Korvo-1:** It resets each time a program opens its UART
+port. To prevent this, let one program keep the port open:
 
-They need no ESP-IDF, and CI runs them for each push.
+1. Run `scripts/reset-monitor.py --port PORT --serve 2217`.
+2. Use `rfc2217://localhost:2217` as the port, for the script and for
+   `make monitor`.
+
+The board now resets only when you ask for it, and the script shows how long the
+start takes. Before you flash the board, stop the first command.
+
+## Check your changes
+
+These checks don't need ESP-IDF. GitHub also runs them for each push.
 
 | Target | Use |
 | --- | --- |
@@ -84,30 +129,39 @@ They need no ESP-IDF, and CI runs them for each push.
 | `make patch-check` | Apply the ESP-Hosted, OpenSBI and ESP-IDF patches to pristine trees |
 | `make kernel-compile BOARD=...` | Compile the kernel with `riscv64-linux-gnu-gcc`, in minutes (only on Linux) |
 
-## A release
+## Make a release
 
-A tag `v*` starts `.github/workflows/release.yml`. It builds the four root
-file systems, then the firmware of each board, and publishes one zip for each
-build. `scripts/package-release.sh zip VERSION BUILD` makes the same zip after
-`make build`, in `build/release/`: `flash.bin`, `INSTALL.txt` and, for a board
-with its root on a disk, `disk.img.xz`.
+1. Add a section for the version to `CHANGELOG.md`.
+2. Make an annotated tag, for example `git tag -a v1.1.0`, and push it.
+3. Wait for GitHub. `.github/workflows/release.yml` builds everything and makes
+   one zip for each build.
+4. Open the draft on GitHub, check it, and publish it.
 
-The tag must be an annotated one (`git tag -a`), and `CHANGELOG.md` needs a
-section for the version. A tag with a `-`, as `v1.1.0-rc1`, becomes a
-pre-release at once. Any other release waits as a draft.
+A tag with a `-`, for example `v1.1.0-rc1`, becomes a pre-release at once,
+without a draft.
+
+To make the same zip on your computer, run `make build` and then
+`scripts/package-release.sh zip VERSION BUILD`. You find it in `build/release/`.
+It has `flash.bin`, `INSTALL.txt` and, for a disk board, `disk.img.xz`.
 
 ## Licences
 
-`LICENSE` (MIT) applies to the build system, scripts and rootfs files. Other
-files have SPDX headers: `bootloader/` and the OpenSBI platform are
-BSD-2-Clause, `bootloader/components/esp_hosted/` is Apache-2.0, `boards/` and
-`linux/` are GPL-2.0 (the device tree bindings are GPL-2.0 or BSD-2-Clause),
-and `shared/esp32s31-hosted-shm.h` is GPL-2.0 or Apache-2.0.
+The build system, the scripts and the files for the root file system use the MIT
+licence, which is in `LICENSE`. The other files say in their SPDX header which
+licence they have:
 
-A patch (`linux/patches/`, `opensbi/patches/`, `bootloader/idf-patches/`,
-`br2-external/patches/` and the patches in `br2-external/package/*/`) has
-the licence of the software that it changes. `tools/pinctrl/pinctrl.c` is
-BSD-3-Clause, with the copyright of Raspberry Pi Ltd. The images of a
-release contain the programs of many other projects: their licence texts
-are in `esp32s31-linux-VERSION-licenses.tar.xz` and their sources in
-`esp32s31-linux-VERSION-sources.tar` of the same release.
+| Files | Licence |
+| --- | --- |
+| `bootloader/` and the OpenSBI platform | BSD-2-Clause |
+| `bootloader/components/esp_hosted/` | Apache-2.0 |
+| `boards/` and `linux/` | GPL-2.0; the device tree bindings are GPL-2.0 or BSD-2-Clause |
+| `shared/esp32s31-hosted-shm.h` | GPL-2.0 or Apache-2.0 |
+| `tools/pinctrl/pinctrl.c` | BSD-3-Clause, with the copyright of Raspberry Pi Ltd |
+
+A patch has the licence of the software that it changes. The patches are in
+`linux/patches/`, `opensbi/patches/`, `bootloader/idf-patches/`,
+`br2-external/patches/` and `br2-external/package/*/`.
+
+The images of a release also contain programs of many other projects. You find
+their licence texts in `esp32s31-linux-VERSION-licenses.tar.xz` and their sources
+in `esp32s31-linux-VERSION-sources.tar` of the same release.
