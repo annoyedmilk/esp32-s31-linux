@@ -197,6 +197,7 @@ bootloader: ## the ESP-IDF loader application
 		echo 'ESP-IDF environment setup failed (run $(IDF_PATH)/install.sh)'; \
 		exit 1; \
 	fi; \
+	export SOURCE_DATE_EPOCH="$$(git log -1 --format=%ct)"; \
 	cd bootloader && idf.py -B ../$(BUILD_DIR)/bootloader \
 		-D SDKCONFIG="$(CURDIR)/$(BUILD_DIR)/sdkconfig" \
 		-D SDKCONFIG_DEFAULTS="$(SDKCONFIG_DEFAULTS)" \
