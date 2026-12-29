@@ -216,6 +216,7 @@ opensbi: ## the patched OpenSBI fw_jump
 	@$(GMAKE) -C "$(OPENSBI_SRC)" \
 		PLATFORM_DIR="$(CURDIR)/opensbi/platform" PLATFORM=esp32s31 \
 		O="$(OPENSBI_OUT)" CROSS_COMPILE="$(CROSS_COMPILE)" \
+		OPENSBI_VERSION_GIT= \
 		ESP32S31_PSRAM_MB=$(call setting,PSRAM_MB) \
 		ESP32S31_FB_UNCACHED=$(call setting,LCD) \
 		ESP32S31_USB_SERIAL_JTAG_CONSOLE=$(call setting,USB_CONSOLE)
