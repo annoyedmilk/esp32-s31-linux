@@ -16,6 +16,7 @@ if [ $# -eq 3 ]; then
 	exit
 fi
 for rgb in "255 0 0" "0 255 0" "0 0 255" "0 0 0"; do
+	# shellcheck disable=SC2086
 	color $rgb
 	sleep 1
 done

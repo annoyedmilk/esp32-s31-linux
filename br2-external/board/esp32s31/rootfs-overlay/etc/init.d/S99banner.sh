@@ -6,7 +6,8 @@
 [ "$1" = start ] || exit 0
 
 # On each console: the scripts write only to the main one.
-for tty in $(cat /sys/class/tty/console/active); do
+read -r consoles < /sys/class/tty/console/active
+for tty in $consoles; do
 	printf '\n=== ESP32-S31 Linux / Buildroot ===\n' > "/dev/$tty"
 done
 echo 5 > /proc/sys/kernel/printk

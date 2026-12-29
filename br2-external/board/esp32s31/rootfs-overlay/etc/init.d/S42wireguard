@@ -29,14 +29,14 @@ wait_network()
 up()
 {
 	port=$(sed -n 's/^[[:space:]]*ListenPort[[:space:]]*=[[:space:]]*\([0-9]*\).*/\1/p' $CONF)
-	ip link add $IFACE type wireguard &&
-		wg setconf $IFACE $CONF &&
-		ip address add "$WG_ADDRESS" dev $IFACE &&
-		ip link set $IFACE mtu "$WG_MTU" up || {
+	if ! { ip link add $IFACE type wireguard &&
+	       wg setconf $IFACE $CONF &&
+	       ip address add "$WG_ADDRESS" dev $IFACE &&
+	       ip link set $IFACE mtu "$WG_MTU" up; }; then
 		logger -t wireguard "$IFACE did not start"
 		ip link del $IFACE 2>/dev/null
 		return 1
-	}
+	fi
 	for r in $WG_ROUTES; do
 		ip route add "$r" dev $IFACE
 	done

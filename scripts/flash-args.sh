@@ -11,7 +11,7 @@ set -eu
 cd "$(dirname "$0")/.."
 settings=$(scripts/matrix.sh env "${1:?usage: $0 BUILD}")
 eval "$settings"
-build=build/$BUILD
+build=build/$1
 shared=build/rootfs/$ROOTFS
 
 # NAME FIELD of the partition table: field 4 is the offset, field 5 the size.

@@ -35,7 +35,8 @@ mkdir -p /mnt/upper /mnt/work
 mount -t overlay overlay -o lowerdir=/,upperdir=/mnt/upper,workdir=/mnt/work \
 	/media || fail "cannot mount the overlay"
 mkdir -p /media/rom /media/overlay
-cd /media && pivot_root . rom || fail "pivot_root failed"
+cd /media || fail "cannot enter the overlay"
+pivot_root . rom || fail "pivot_root failed"
 mount -o move /rom/dev /dev
 mount -o move /rom/mnt /overlay
 exec chroot . /sbin/init

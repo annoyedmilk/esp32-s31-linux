@@ -16,11 +16,11 @@ mount_usb()
 	mountpoint -q $MNT && return
 	mkdir -p $MNT
 	dev=/dev/$disk
-	[ -b ${dev}1 ] && dev=${dev}1
+	[ -b "${dev}1" ] && dev=${dev}1
 	# flush writes the data soon: a stick pulled without umount loses less.
 	# exFAT has no flush option.
-	if mount -t vfat -o rw,noatime,flush $dev $MNT 2>/dev/null ||
-	   mount -t exfat -o rw,noatime $dev $MNT 2>/dev/null; then
+	if mount -t vfat -o rw,noatime,flush "$dev" $MNT 2>/dev/null ||
+	   mount -t exfat -o rw,noatime "$dev" $MNT 2>/dev/null; then
 		logger -t usb "$dev on $MNT"
 	else
 		logger -t usb "no FAT or exFAT file system on $dev"
@@ -39,9 +39,9 @@ stop)
 hotplug)
 	# The events run in parallel: mount only p1, or the stick without a p1.
 	if [ "$ACTION" != remove ]; then
-		case $MDEV in
+		case "$MDEV" in
 		sd?1) mount_usb "$MDEV" ;;
-		*) [ -e /sys/block/$MDEV/${MDEV}1 ] || mount_usb "$MDEV" ;;
+		*) [ -e "/sys/block/$MDEV/${MDEV}1" ] || mount_usb "$MDEV" ;;
 		esac
 	elif grep -q "^/dev/$MDEV $MNT " /proc/mounts; then
 		# Open files keep the old mount until they close.

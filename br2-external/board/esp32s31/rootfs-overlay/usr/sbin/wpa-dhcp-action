@@ -8,10 +8,10 @@ pid=/var/run/udhcpc.$1.pid
 
 case "$2" in
 CONNECTED)
-	if [ -s $pid ] && kill -0 "$(cat $pid)" 2>/dev/null; then
-		kill -USR1 "$(cat $pid)"
+	if [ -s "$pid" ] && kill -0 "$(cat "$pid")" 2>/dev/null; then
+		kill -USR1 "$(cat "$pid")"
 	else
-		udhcpc -b -i "$1" -p $pid
+		udhcpc -b -i "$1" -p "$pid"
 	fi
 	;;
 esac

@@ -43,8 +43,11 @@ for patch in $patches; do
 	idf apply --recount --reverse --check "$patch" 2>/dev/null ||
 		idf apply --recount "$patch"
 done
+# shellcheck disable=SC2086
 idf add -- $files
+# shellcheck disable=SC2086
 idf diff --cached --quiet HEAD -- $files && exit 0
+# shellcheck disable=SC2086
 GIT_AUTHOR_DATE="@0 +0000" GIT_COMMITTER_DATE="@0 +0000" \
 	idf -c user.name=esp32s31-linux -c user.email=esp32s31-linux@localhost \
 	commit -q -m "Apply the ESP-Hosted patches and the backports" -- $files

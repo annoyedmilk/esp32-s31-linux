@@ -22,7 +22,7 @@ usage()
 
 [ $# -eq 2 ] || { [ $# -eq 4 ] && [ "$3" = --nat ]; } || usage
 uplink=$4
-[ -z "$uplink" ] || [ -d /sys/class/net/$uplink ] ||
+[ -z "$uplink" ] || [ -d "/sys/class/net/$uplink" ] ||
 	{ echo "$0: no interface $uplink" >&2; exit 1; }
 [ "$uplink" != $IFACE ] || usage
 
@@ -75,7 +75,7 @@ if [ -n "$uplink" ]; then
 	sysctl -q -w net.ipv4.ip_forward=1
 	nft add table ip ap-nat
 	nft "add chain ip ap-nat postrouting { type nat hook postrouting priority srcnat; }"
-	nft add rule ip ap-nat postrouting ip saddr $NET.0/24 oifname $uplink masquerade
+	nft add rule ip ap-nat postrouting ip saddr $NET.0/24 oifname "$uplink" masquerade
 	nft add element inet filter ap_route "{ $IFACE . $uplink }"
 	echo "ap: routing $NET.0/24 to $uplink"
 fi

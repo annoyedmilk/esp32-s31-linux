@@ -23,11 +23,12 @@ start_zram()
 start_disk()
 {
 	[ -b "${DISK_SWAP:-}" ] || return
-	type=$(od -An -tx1 -j482 -N1 $DISK 2>/dev/null)
+	type=$(od -An -tx1 -j482 -N1 "$DISK" 2>/dev/null)
+	# shellcheck disable=SC2086
 	set -- $type
 	[ "$1" = 82 ] || return
-	mkswap $DISK_SWAP >/dev/null &&
-		swapon -p 10 $DISK_SWAP &&
+	mkswap "$DISK_SWAP" >/dev/null &&
+		swapon -p 10 "$DISK_SWAP" &&
 		echo "swap: $DISK_SWAP active"
 }
 

@@ -2,4 +2,4 @@
 # The local time zone of /etc/default/tz, as a POSIX TZ string.
 
 . /etc/default/tz
-[ -n "$TZ" ] && export TZ || unset TZ
+if [ -n "$TZ" ]; then export TZ; else unset TZ; fi

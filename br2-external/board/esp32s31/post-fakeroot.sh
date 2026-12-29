@@ -22,7 +22,7 @@ for lib in libgirepository-2.0 libgio-2.0 libgobject-2.0 libgmodule-2.0 \
 	libgthread-2.0 libffi libnl-nf-3 libnl-xfrm-3 libnl-idiag-3 libform \
 	libmenu libpanel libhistory libbluetooth; do
 	for f in usr/lib/"$lib".so.*; do
-		[ -f "$f" ] && [ ! -L "$f" ] || continue
+		if [ ! -f "$f" ] || [ -L "$f" ]; then continue; fi
 		so=$(readelf -d "$f" | sed -n 's/.*Library soname: \[\(.*\)\]/\1/p')
 		find . -type f -exec readelf -d {} + 2>/dev/null |
 			grep -q "Shared library: \[$so\]" || rm -f "usr/lib/$lib".so*

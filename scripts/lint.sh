@@ -9,11 +9,12 @@
 set -eu
 
 cd "$(dirname "$0")/.."
+# SC1091: the files that a script reads are only on the board.
 # shellcheck disable=SC2046
-shellcheck -S warning $(grep -rlE '^#!/bin/(ba)?sh' scripts br2-external/board)
+shellcheck -e SC1091 $(grep -rlE '^#!/bin/(ba)?sh' scripts br2-external/board)
 # The files that a shell reads (profile.d, autostart.sh) have no "#!" line.
 # shellcheck disable=SC2046
-shellcheck -S warning -s sh $(grep -rL '^#!' --include='*.sh' scripts br2-external/board)
+shellcheck -e SC1091 -s sh $(grep -rL '^#!' --include='*.sh' scripts br2-external/board)
 ruff check -q --no-cache scripts tools br2-external
 ruff format -q --no-cache --check scripts tools br2-external
 # VERSION FILE...: each file must have the version.

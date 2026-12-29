@@ -11,7 +11,8 @@ P1=$DISK_FAT
 # fsck.fat (8 bytes for each cluster) clears the dirty flag of p1 when it fits.
 check_p1()
 {
-	bytes=$(od -An -tu1 -v -N66 $P1 2>/dev/null)
+	bytes=$(od -An -tu1 -v -N66 "$P1" 2>/dev/null)
+	# shellcheck disable=SC2086
 	set -- $bytes
 	[ $# -eq 66 ] || return
 	cluster=$(( (${12} + ${13} * 256) * ${14} ))
@@ -20,10 +21,10 @@ check_p1()
 	if [ $(( ${23} + ${24} * 256 )) -ne 0 ]; then flags=${38}; else flags=${66}; fi
 	[ $(( flags & 1 )) -eq 1 ] || return
 
-	clusters=$(( $(cat /sys/class/block/${P1##*/}/size) * 512 / cluster ))
+	clusters=$(( $(cat "/sys/class/block/${P1##*/}/size") * 512 / cluster ))
 	avail=$(awk '/^MemAvailable:/ { print $2 }' /proc/meminfo)
 	if [ $(( clusters * 8 / 1024 )) -lt $(( avail / 2 )) ]; then
-		fsck.fat -a $P1 >/dev/null 2>&1
+		fsck.fat -a "$P1" >/dev/null 2>&1
 		echo "disk: $P1 was not unmounted cleanly, checked"
 	else
 		echo "disk: $P1 was not unmounted cleanly; check it on a computer"
@@ -32,21 +33,22 @@ check_p1()
 
 case "$1" in
 start)
-	[ -b $P1 ] || exit 0
+	[ -b "$P1" ] || exit 0
 	# A mounted FAT is always dirty, and fsck.fat must not change it.
 	while read -r dev _; do
 		[ "$dev" = "$P1" ] && exit 0
 	done < /proc/mounts
 	check_p1
-	mkdir -p $DISK_MNT
-	if mount -t vfat -o rw,noatime,umask=077 $P1 $DISK_MNT 2>/dev/null; then
+	# shellcheck disable=SC2153
+	mkdir -p "$DISK_MNT"
+	if mount -t vfat -o rw,noatime,umask=077 "$P1" "$DISK_MNT" 2>/dev/null; then
 		echo "disk: $P1 on $DISK_MNT"
 	else
 		echo "disk: $P1 will not mount"
 	fi
 	;;
 stop)
-	mountpoint -q $DISK_MNT && umount $DISK_MNT
+	mountpoint -q "$DISK_MNT" && umount "$DISK_MNT"
 	;;
 esac
 

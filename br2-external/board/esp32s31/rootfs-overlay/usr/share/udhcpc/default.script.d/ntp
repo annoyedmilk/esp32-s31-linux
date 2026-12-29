@@ -1,9 +1,10 @@
 #!/bin/sh
 # SPDX-License-Identifier: MIT
 # udhcpc hook.  Most boards have no RTC, and S01clock.sh sets only the last
-# known time, which is late.  Thus set the clock at each new lease and renewal, with the
-# servers of DHCP option 42 first, then those of /etc/default/ntp.  ntpd -q
-# stops after 10 s without a reply, so try again until the clock is set.
+# known time, which is late.  Thus set the clock at each new lease and
+# renewal, with the servers of DHCP option 42 first, then those of
+# /etc/default/ntp.  ntpd -q stops after 10 s without a reply, so try again
+# until the clock is set.
 
 case "$1" in
 bound|renew) ;;
@@ -26,6 +27,7 @@ done
 (
 	for wait in 0 10 30 60 120 300 600 1800 3600; do
 		sleep $wait
+		# shellcheck disable=SC2086
 		if ntpd -q -n $peers >/dev/null 2>&1; then
 			/etc/init.d/S01clock.sh save
 			logger -t ntp "clock set: $(date -u)"
