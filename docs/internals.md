@@ -593,7 +593,7 @@ extension (`br2-external/linux/`) copies it from the submodule into
 `drivers/net/wireless/espressif/esp_hosted`, next to the shared-memory
 transport (`linux/drivers/net/wireless/espressif/esp_hosted/esp_shm.c`).
 A host patch adds this transport to the transport table of the driver
-(`br2-external/package/esp-hosted-linux/0010-*`), and the transport binds
+(`br2-external/package/esp-hosted-linux/0007-*`), and the transport binds
 one adapter when the platform device of the device tree probes.
 The firmware runs the 802.11 MAC. `wpa_supplicant` and `hostapd` on Linux
 run the authentication and the key handshakes. ESP-Hosted has no
@@ -626,10 +626,10 @@ the USB transport in shared SRAM. The layout is in
   [usage.md](usage.md#wi-fi) has the throughput.
 - The host driver pads the payload header (offset 12 to 15 bytes) so that
   the header starts aligned in the headroom
-  (`br2-external/package/esp-hosted-linux/0007-*`).
+  (`br2-external/package/esp-hosted-linux/0004-*`).
   Before, it copied each TX frame into a new skb: 15% of the CPU time.
 - The RX work gives the frames of one pass, up to 64, to
-  `netif_receive_skb_list()` in one BH-disabled section (`0009-*`). Before,
+  `netif_receive_skb_list()` in one BH-disabled section (`0006-*`). Before,
   `netif_rx()` from the work ran the NET_RX softirq once for each frame.
   iperf3 TCP RX went from 30 to 37 Mbit/s. A pass has approximately 39
   frames at full load. GRO through `gro_cells` gave no gain while the
@@ -655,8 +655,8 @@ the USB transport in shared SRAM. The layout is in
   event as a new start.
 - When Wi-Fi stops, the firmware drops the events that are still in its
   event loop. The host waited 5 s for such a disconnect event and then asked
-  for a firmware restart. A patch of the host driver stops that wait when
-  `DEINIT` succeeds (`br2-external/package/esp-hosted-linux/0003-*`).
+  for a firmware restart. Since ESP-Hosted 1.0.6.0.43 (`51c5cb6`), the host
+  driver ends that wait when Wi-Fi stops.
 
 ### Bluetooth and Thread
 
@@ -665,7 +665,7 @@ the USB transport in shared SRAM. The layout is in
   services (`esp32_shm.radio_service=bt+154`), which changes nothing.
 - The RCP is the OpenThread RCP of ESP-Hosted. Linux gets its Spinel
   stream at `/dev/esp_rcp0`, and a host patch keeps the firmware when the
-  stream closes (`0008-*`). `ot-daemon` of OpenThread on the disk boards
+  stream closes (`0005-*`). `ot-daemon` of OpenThread on the disk boards
   is the Thread host (`br2-external/package/openthread/`), and `wpan0`
   is its TUN interface. The daemon is a border router with the SRP and
   DNS-SD servers, the mDNS responder of the OpenThread core on the
@@ -687,7 +687,7 @@ the USB transport in shared SRAM. The layout is in
   not the scan requests.
 - The Bluetooth controller reports "BR/EDR Not Supported" in its LMP
   features, although it has BR/EDR. A host patch clears the bit
-  (`0006-*`).
+  (`0003-*`).
 
 ### The Wi-Fi libraries, WPA3
 

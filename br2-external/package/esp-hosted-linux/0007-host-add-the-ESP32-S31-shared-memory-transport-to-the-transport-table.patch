@@ -8,7 +8,7 @@ ESP_BUILD_SHM.
 ---
 --- a/host/esp_transport.c
 +++ b/host/esp_transport.c
-@@ -45,6 +45,9 @@ static const struct esp_transport_driver transport_drivers[] = {
+@@ -36,6 +36,9 @@ static const struct esp_transport_driver transport_drivers[] = {
  #ifdef ESP_BUILD_USB
  	{ esp_usb_init_interface_layer, esp_usb_deinit_interface_layer, NULL },
  #endif
@@ -20,7 +20,7 @@ ESP_BUILD_SHM.
  int esp_init_interface_layer(u32 speed)
 --- a/host/include/esp_transport_backend.h
 +++ b/host/include/esp_transport_backend.h
-@@ -23,5 +23,9 @@ void esp_sdio_deinit_interface_layer(void);
+@@ -16,5 +16,9 @@ void esp_sdio_deinit_interface_layer(void);
  int esp_usb_init_interface_layer(u32 speed);
  void esp_usb_deinit_interface_layer(void);
  #endif

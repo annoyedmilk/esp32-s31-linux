@@ -36,6 +36,9 @@ Each version, newest first. The update notes come first in each version.
   board. A change of it needs `make firmware`, but no new kernel.
 - Linux 7.3.11, with security fixes for TCP, ICMP and overlayfs, and a fix
   for Bluetooth.
+- ESP-Hosted 1.0.6.0.45: Wi-Fi can connect again after a local disconnect,
+  WPA3 uses the SAE method that Linux selects, and a scan of some channels
+  scans only these.
 - The loader supports the W25Q128JV flash of the FeatherS31[D].
 - The two cores can no longer block each other in the L1 D-cache: the loader
   does not use the arbiter mode with this fault of the chip.

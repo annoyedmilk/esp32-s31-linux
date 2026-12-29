@@ -3,16 +3,37 @@ Subject: [PATCH] host: give the work queues WQ_PERCPU
 
 Since 6.17, alloc_workqueue() warns without WQ_PERCPU or WQ_UNBOUND.
 Keep the queues per CPU.  system_wq is deprecated too, and the kernel
-warns when work goes to it: the recovery watchdog uses
-system_percpu_wq, the queue of schedule_delayed_work().
+warns when work goes to it: the recovery watchdog and the timeouts of
+the MLME commands and of the scan use system_percpu_wq, the queue of
+schedule_delayed_work().
 
 ESP-Hosted 1.0.6.0.42 takes WQ_HIGHPRI from the RX queue, measured with
 SPI.  Keep it here: the throughput with the shared memory was measured
 with WQ_HIGHPRI.
 ---
+--- a/host/esp_cmd.c
++++ b/host/esp_cmd.c
+@@ -719,7 +719,7 @@ static void esp_mlme_end(struct esp_wifi_device *priv, enum esp_mlme_op op,
+ 	/* mod, not schedule: a timer left by the previous MLME op must not
+ 	 * keep its old deadline. */
+ 	if (priv->assoc_awaiting_mlme || priv->auth_awaiting_mlme || priv->disconnect_awaiting_mlme)
+-		mod_delayed_work(system_wq, &priv->mlme_timeout_work,
++		mod_delayed_work(system_percpu_wq, &priv->mlme_timeout_work,
+ 				 msecs_to_jiffies(5000));
+ 	else
+ 		cancel_delayed_work(&priv->mlme_timeout_work);
+@@ -3929,7 +3929,7 @@ int cmd_scan_request(struct esp_wifi_device *priv, struct cfg80211_scan_request
+ 			scan_timeout_ms = est_ms;
+ 	}
+ #endif
+-	mod_delayed_work(system_wq, &priv->scan_timeout_work,
++	mod_delayed_work(system_percpu_wq, &priv->scan_timeout_work,
+ 			 msecs_to_jiffies(scan_timeout_ms));
+ 
+ 	queue_cmd_node(priv->adapter, cmd_node, ESP_CMD_DFLT_PRIO);
 --- a/host/main.c
 +++ b/host/main.c
-@@ -1310,7 +1310,7 @@ static void esp_queue_recovery_locked(struct esp_adapter *adapter,
+@@ -1316,7 +1316,7 @@ static void esp_queue_recovery_locked(struct esp_adapter *adapter,
  				      unsigned int delay_ms, bool restart_timer)
  {
  	if (restart_timer)
@@ -21,7 +42,7 @@ with WQ_HIGHPRI.
  				 msecs_to_jiffies(delay_ms));
  	else
  		schedule_delayed_work(&adapter->fw_recovery_work,
-@@ -4526,17 +4526,13 @@ static struct esp_adapter *esp_alloc_adapter(void)
+@@ -4640,17 +4640,13 @@ static struct esp_adapter *esp_alloc_adapter(void)
  	INIT_WORK(&adapter->events_work, esp_events_work);
  	INIT_WORK(&adapter->mac_filter_work, update_mac_filter);
  

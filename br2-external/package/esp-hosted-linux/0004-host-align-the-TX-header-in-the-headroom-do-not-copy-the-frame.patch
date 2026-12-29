@@ -7,7 +7,7 @@ does the work of ESP_IF_TX_CAP_INPLACE_UNALIGNED, with an aligned header.
 ---
 --- a/host/main.c
 +++ b/host/main.c
-@@ -1949,14 +1949,10 @@ static int process_tx_packet(struct sk_buff *skb)
+@@ -1959,14 +1959,10 @@ static int process_tx_packet(struct sk_buff *skb)
  	struct esp_wifi_device *priv = NULL;
  	struct esp_skb_cb *cb = NULL;
  	struct esp_payload_header *payload_header = NULL;
@@ -23,7 +23,7 @@ does the work of ESP_IF_TX_CAP_INPLACE_UNALIGNED, with an aligned header.
  	bool copy_csum;
  	bool fc;
  
-@@ -2001,68 +1997,17 @@ static int process_tx_packet(struct sk_buff *skb)
+@@ -2011,68 +2007,17 @@ static int process_tx_packet(struct sk_buff *skb)
  	len = skb->len;
  	is_eapol = (skb->protocol == htons(ETH_P_PAE));
  

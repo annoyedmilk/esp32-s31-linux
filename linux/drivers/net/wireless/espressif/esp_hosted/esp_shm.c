@@ -161,17 +161,13 @@ static bool esp_shm_push(struct esp_shm_context *ctx, const struct sk_buff *skb,
 /* Stop or wake the net queues.  Called with tx_lock held. */
 static void esp_shm_tx_flow(struct esp_shm_context *ctx, bool pause)
 {
-	int i;
-
 	if (ctx->tx_paused == pause)
 		return;
 	ctx->tx_paused = pause;
-	for (i = 0; i < ESP_MAX_INTERFACE; i++) {
-		if (pause)
-			esp_tx_pause(ctx->adapter->priv[i]);
-		else
-			esp_tx_resume(ctx->adapter->priv[i]);
-	}
+	if (pause)
+		esp_tx_pause_all(ctx->adapter);
+	else
+		esp_tx_resume_all(ctx->adapter);
 }
 
 /* Move the queued frames into the ring.  Called with tx_lock held. */

@@ -9,7 +9,7 @@ netif_receive_skb_list() in one BH-disabled section.
 ---
 --- a/host/main.c
 +++ b/host/main.c
-@@ -3641,7 +3641,7 @@ static bool esp_rx_session_ready(struct esp_adapter *adapter)
+@@ -3737,7 +3737,7 @@ static bool esp_rx_session_ready(struct esp_adapter *adapter)
  }
  
  static void process_rx_packet(struct esp_adapter *adapter, struct sk_buff *skb,
@@ -18,7 +18,7 @@ netif_receive_skb_list() in one BH-disabled section.
  {
  	struct esp_wifi_device *priv = NULL;
  	struct esp_payload_header *payload_header = NULL;
-@@ -3802,10 +3802,7 @@ static void process_rx_packet(struct esp_adapter *adapter, struct sk_buff *skb,
+@@ -3898,10 +3898,7 @@ static void process_rx_packet(struct esp_adapter *adapter, struct sk_buff *skb,
  			}
  			priv->stats.rx_bytes += skb->len;
  			priv->stats.rx_packets++;
@@ -30,7 +30,7 @@ netif_receive_skb_list() in one BH-disabled section.
  		} else if (payload_header->packet_type == PACKET_TYPE_EVENT) {
  			process_cmd_event(priv, skb);
  			dev_kfree_skb_any(skb);
-@@ -3967,33 +3964,39 @@ void esp_tx_resume(struct esp_wifi_device *priv)
+@@ -4079,33 +4076,39 @@ void esp_tx_pause_all(struct esp_adapter *adapter)
  }
  
  /*
@@ -79,7 +79,7 @@ netif_receive_skb_list() in one BH-disabled section.
  {
  	const struct esp_payload_header *header = (const void *)skb->data;
  
-@@ -4005,12 +4008,11 @@ static bool esp_rx_gro_candidate(const struct sk_buff *skb)
+@@ -4117,12 +4120,11 @@ static bool esp_rx_gro_candidate(const struct sk_buff *skb)
  static int esp_get_packets(struct esp_adapter *adapter)
  {
  	struct sk_buff *skb = NULL;
@@ -94,7 +94,7 @@ netif_receive_skb_list() in one BH-disabled section.
  	while (esp_rx_work_allowed(adapter) &&
  	       (skb = adapter->if_ops->read(adapter))) {
  		/*
-@@ -4018,13 +4020,13 @@ static int esp_get_packets(struct esp_adapter *adapter)
+@@ -4130,13 +4132,13 @@ static int esp_get_packets(struct esp_adapter *adapter)
  		 * command responses, BOOT). RX order holds, and no event that
  		 * changes an interface runs while frames for it still wait.
  		 */
