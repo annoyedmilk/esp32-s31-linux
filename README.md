@@ -25,6 +25,10 @@ SIZE is the memory of your module: `n16r16` is 16 MB of flash and 16 MB of
 PSRAM. There are also `n32r16`, `n16r32` and, for the Zero, `n32r32`. Smaller
 modules do not work.
 
+No board? Load the `flash.bin` of `esp32s31-emulator` into the
+[emulator of Espressif](https://espressif.github.io/esp-emulator/), with the
+chip ESP32-S31. The boot can take 10 minutes, and there is no Bluetooth.
+
 ## Quick start
 
 1. Download the zip of your build, `*-<build>.zip`, from the newest

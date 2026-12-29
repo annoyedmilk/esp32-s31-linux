@@ -24,6 +24,8 @@ Each version, newest first. The update notes come first in each version.
   or 32 MB of PSRAM, the Waveshare ESP32-S31-Zero and
   ESP32-S31-Touch-LCD-4.3C, the Unexpected Maker FeatherS31[D] and the WeAct
   Studio ESP32-S31-A.
+- A build for the browser emulator of Espressif, `esp32s31-emulator`: Linux
+  without a board, but slow and without Bluetooth.
 - Linux uses all 32 MB of flash and all 32 MB of PSRAM.
 - The native USB port (USB Serial/JTAG) has the kernel log and a login, on
   `ttyGS0`. The Korvo-1 and the Touch-LCD-4.3C use its pins for the panel.

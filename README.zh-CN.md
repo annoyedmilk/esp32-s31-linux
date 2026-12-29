@@ -26,6 +26,9 @@
 SIZE 是模组的存储容量：`n16r16` 表示 16 MB Flash 和 16 MB PSRAM。
 另有 `n32r16`、`n16r32`，Zero 还有 `n32r32`。容量更小的模组不能使用。
 
+没有开发板？在[乐鑫模拟器](https://espressif.github.io/esp-emulator/)中选择芯片
+ESP32-S31，载入 `esp32s31-emulator` 的 `flash.bin`。启动可能需要 10 分钟，没有蓝牙。
+
 ## 快速开始
 
 1. 从最新的[发布版本](https://github.com/annoyedmilk/esp32-s31-linux/releases)

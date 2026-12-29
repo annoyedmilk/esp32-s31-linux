@@ -91,6 +91,12 @@ ${PORT_NOTE:+   $PORT_NOTE
 }     esptool --chip esp32s31 -p PORT -b 921600 write-flash 0x0 flash.bin$disk_step
 Open a terminal on the same port at 115200 baud and push reset.
    You are root."
+if [ "$VARIANT" = emulator ]; then
+	steps="Open https://espressif.github.io/esp-emulator/
+Select the chip ESP32-S31, choose flash.bin as the firmware and push Run.
+Wait: the boot can take 10 minutes.  You are root.  There is no Bluetooth."
+	update="Load the new flash.bin as in step 2."
+fi
 cat > "$stage/INSTALL.txt" <<TXT
 ESP32-S31 Linux $version for the $TITLE
 (${FLASH_MB} MB of flash, ${PSRAM_MB} MB of PSRAM)

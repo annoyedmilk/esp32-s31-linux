@@ -57,11 +57,14 @@ load() {
 	# shellcheck disable=SC2034
 	DTS=boards/$2.dts DISK_TEXT='' ROOTARGS=''
 	settings "$2"
+	MEM=$VARIANT BT=y
 	case $VARIANT in
 	n16r16 | n16r32 | n32r16 | n32r32) ;;
+	# ESP-EMU does not have the clock that the Bluetooth library waits for.
+	emulator) MEM=n16r16 BT=n ;;
 	*) die "$BUILD: unknown variant $VARIANT" ;;
 	esac
-	FLASH_MB=${VARIANT#n} PSRAM_MB=${VARIANT#*r}
+	FLASH_MB=${MEM#n} PSRAM_MB=${MEM#*r}
 	FLASH_MB=${FLASH_MB%r*}
 	[ -f "rootfs/$ROOTFS.conf" ] || die "$BUILD: no rootfs/$ROOTFS.conf"
 	# shellcheck source=rootfs/sd.conf
@@ -86,7 +89,7 @@ load() {
 
 env_of() {
 	load "$1"
-	for v in BUILD TITLE ROOTFS ROOT DISK_TEXT PORT_NOTE DTS CONSOLE USB_CONSOLE \
+	for v in BUILD VARIANT TITLE ROOTFS ROOT DISK_TEXT PORT_NOTE DTS CONSOLE USB_CONSOLE \
 		LCD FLASH_MB PSRAM_MB PARTITIONS BOOTARGS; do
 		eval "echo \"$v='\$$v'\""
 	done
@@ -107,6 +110,7 @@ CONFIG_ESPTOOLPY_FLASHSIZE_${FLASH_MB}MB=y
 CONFIG_PARTITION_TABLE_CUSTOM_FILENAME="$PARTITIONS"
 CONFIG_S31_LINUX_PSRAM_MB=$PSRAM_MB
 CONFIG_ESP_CONSOLE_SECONDARY_$SECONDARY=y
+CONFIG_BT_ENABLED=$BT
 TXT
 	[ "$LCD" = 1 ] || return 0
 	echo CONFIG_S31_LINUX_DISPLAY=y
