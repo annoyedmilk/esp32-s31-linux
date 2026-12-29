@@ -1,19 +1,22 @@
-# 使用说明
+# 使用开发板
 
 [English](usage.md) | 简体中文
 
 > 本文译自 [usage.md](usage.md)。两者不同时，以英文版为准。
 
-完成 [README](../README.zh-CN.md) 中的快速开始之后，如何使用开发板。
+本指南从 [README](../README.zh-CN.md) 的快速开始之后讲起：Linux 已经在开发板上运行，
+你也已经打开了终端。
 
-- 开始：[终端](#终端)、[Wi-Fi](#wi-fi)、[SSH](#ssh)
-- [各开发板](#各开发板)：各自的功能和引脚
-- [程序](#程序)
-- [功能说明](#功能说明)：蓝牙、Thread、MQTT、GPIO、I2C、LED、以太网、
-  WireGuard、防火墙、网页、开机自启动、LCD、恢复、时间
-- [限制](#限制)
+- 第一步：[打开终端](#打开终端)、[Wi-Fi](#wi-fi)、[SSH](#ssh)
+- [了解你的开发板](#了解你的开发板)：它的功能和引脚
+- [程序](#程序)：已安装的软件
+- [操作方法](#操作方法)：蓝牙、Thread、MQTT、引脚、I2C、LED、以太网、WireGuard、防火墙、
+  网页、开机自启动、LCD、恢复、时间
+- [限制](#限制)：哪些功能不能使用，以及需要注意什么
 
-## 终端
+## 打开终端
+
+把电脑连接到下面的端口，然后以 115200 波特率打开终端：
 
 | 开发板 | 端口 |
 | --- | --- |
@@ -25,30 +28,65 @@
 | Waveshare Zero | USB-C 口 |
 | WeAct | USB-C 口 USB@FS |
 
-模组包括 WROOM-1、-1U、-3 和 -3U，可在任何引出 UART0 的开发板上使用。
-控制台显示 `=== ESP32-S31 Linux / Buildroot ===` 后，即以 root 身份登录。
+看到 `=== ESP32-S31 Linux / Buildroot ===` 时，你已经以 root 身份登录。
 
-不带 LCD 的开发板在 UART0（`ttyS0`）和芯片的原生 USB 口，即 USB Serial/JTAG
-（`ttyGS0`）上都有控制台。UART0 可用 `stty` 设为 9767 波特至 5 Mbaud。
-在带 LCD 的开发板上，面板占用原生 USB 的引脚，LCD 上显示一个控制台：
-连接 USB 键盘并在 `tty1` 上登录，会启动一个 `tmux` 桌面。
+WROOM 模组包括 WROOM-1、-1U、-3 和 -3U。它们可以在任何引出 UART0 的开发板上使用。
+
+**如果你的开发板有 LCD：** 你也可以直接在开发板上操作。连接 USB 键盘，然后在 LCD 上登录。
+这会打开一个 `tmux` 桌面，它有[自己的按键](#使用-lcd)。
+
+**如果你的开发板没有 LCD：** 你可以使用 UART0（`ttyS0`）或芯片的原生 USB 口（`ttyGS0`）。
+要更改 UART0 的速度，请使用 `stty`，范围是 9767 波特到 5 Mbaud。
 
 ## Wi-Fi
 
-### 连接
+### 连接 Wi-Fi 网络
 
-```sh
-wpa_passphrase "<ssid>" "<passphrase>" >> /etc/wpa_supplicant.conf
-/etc/init.d/S40wifi restart
-wpa_cli status
+只需连接一次。以后每次重启，开发板都会自动重新加入该网络。
+
+1. 添加你的网络。请换成你的网络名称和密码：
+
+   ```sh
+   wpa_passphrase "MyNetwork" "MyPassword" >> /etc/wpa_supplicant.conf
+   ```
+
+2. 重启 Wi-Fi：
+
+   ```sh
+   /etc/init.d/S40wifi restart
+   ```
+
+3. 等待几秒，然后检查连接：
+
+   ```sh
+   wpa_cli status
+   ```
+
+看到 `wpa_state=COMPLETED` 和 `ip_address` 时，连接就成功了。
+
+**如果你的网络使用 WPA3 或 WPA2/WPA3：** 跳过第 1 步，改为把以下内容加入
+`/etc/wpa_supplicant.conf`：
+
+```text
+network={
+	ssid="MyNetwork"
+	psk="MyPassword"
+	key_mgmt=WPA-PSK SAE
+	ieee80211w=1
+}
 ```
 
-配置在重启后保留。对于 WPA3 和 WPA2/WPA3 网络，network 块需要
-`key_mgmt=WPA-PSK SAE`、`ieee80211w=1`，并以 `psk="..."` 的形式写入密码。
+**如果开发板还没有联网，并且 Linux 位于 microSD 卡或 U 盘上：** 你可以在电脑上设置 Wi-Fi。
+把卡或 U 盘插入电脑，在它的 FAT 分区上保存一个名为 `wpa_supplicant.conf` 的文件。文件中先写
+下面这一行，再写上面的网络内容：
 
-磁盘开发板也可以从电脑获取网络配置：把 `wpa_supplicant.conf` 放到磁盘 p1
-（FAT 分区）上。此时 `S40wifi` 使用该文件，而不使用
-`/etc/wpa_supplicant.conf`。
+```text
+ctrl_interface=/var/run/wpa_supplicant
+```
+
+开发板会使用这个文件，而不使用 `/etc/wpa_supplicant.conf`。
+
+以下命令可以帮助你使用 Wi-Fi：
 
 | 命令 | 用途 |
 | --- | --- |
@@ -56,7 +94,10 @@ wpa_cli status
 | `/usr/share/examples/wifi-scan.sh` | 列出范围内的网络 |
 | `/usr/share/examples/wifi-monitor.sh [COUNT]` | 显示 802.11 帧（磁盘开发板） |
 
-Korvo-1 上的大致吞吐量：
+### Wi-Fi 有多快？
+
+蓝牙、Thread 和 Wi-Fi 共用一个射频，因此其他功能工作时，Wi-Fi 会变慢。以下是 Korvo-1 上的
+典型速度：
 
 | | 发送 | 接收 |
 | --- | --- | --- |
@@ -64,58 +105,86 @@ Korvo-1 上的大致吞吐量：
 | 蓝牙代理扫描期间 | 17 Mbit/s | 21 Mbit/s |
 | Thread 射频接收期间 | 12 Mbit/s | 17 Mbit/s |
 
-### 接入点
+### 把开发板用作接入点
+
+其他设备可以直接连接到开发板。此时，开发板会离开原来的 Wi-Fi 网络。
 
 ```sh
-/usr/share/examples/ap.sh SSID PASSPHRASE [--nat eth0]
+/usr/share/examples/ap.sh MyBoard MyPassword
 ```
 
-该命令在 192.168.4.1 启动 WPA2 接入点。客户端获得 192.168.4.100 到
-192.168.4.200 的地址，只能访问开发板；加 `--nat` 时也能访问另一个接口。
-`dumpleases -f /var/run/udhcpd.wlan0.leases` 列出租约。
-`/etc/init.d/S40wifi restart` 切回 station 模式。
+该命令启动名为 `MyBoard` 的 WPA2 网络。开发板的地址是 192.168.4.1，其他设备获得
+192.168.4.100 到 192.168.4.200 的地址。它们只能访问开发板。
+
+- 要让这些设备通过另一个接口访问外部网络，请加上 `--nat eth0`。
+- 要查看哪些设备获得了地址，请运行 `dumpleases -f /var/run/udhcpd.wlan0.leases`。
+- 要回到原来的 Wi-Fi 网络，请运行 `/etc/init.d/S40wifi restart`。
 
 ## SSH
 
-控制台以 root 身份登录。Dropbear 只允许 root 使用密钥通过 SSH 登录。
-在开发板的控制台上添加你的公钥（一行）：
+使用 SSH，你可以在电脑上操作开发板，不需要连接线。为了安全，root 只能用密钥登录，不能用密码
+登录。
+
+1. 在电脑上显示你的公钥。如果还没有公钥，请先用 `ssh-keygen` 创建。
+
+   ```sh
+   cat ~/.ssh/id_ed25519.pub
+   ```
+
+2. 在开发板的终端中添加密钥。把 `ssh-ed25519 AAAA...` 换成你的密钥：
+
+   ```sh
+   mkdir -p /root/.ssh && chmod 700 /root/.ssh && echo 'ssh-ed25519 AAAA... you@host' >> /root/.ssh/authorized_keys && chmod 600 /root/.ssh/authorized_keys && sync
+   ```
+
+3. 在电脑上登录：
+
+   ```sh
+   ssh root@esp32s31.local
+   ```
+
+**如果电脑找不到 `esp32s31.local`：** 请使用开发板的地址。在开发板的终端中运行
+`ip -4 addr show wlan0` 即可看到地址。如果你使用千兆以太网，请改用 `eth0`。
+
+**如果你写入了新的磁盘镜像，或运行了 `make sdroot`：** 开发板会有新的主机密钥，并且不再有
+你的密钥。请重新添加密钥，并在电脑上运行 `ssh-keygen -R esp32s31.local`。
+
+**如果你自行构建镜像：** 把密钥放入 `local-overlay/root/.ssh/authorized_keys`。这样，每个新
+镜像都会包含它。
+
+要核对开发板的主机密钥，请在它的终端中运行：
 
 ```sh
-mkdir -p /root/.ssh && chmod 700 /root/.ssh && echo 'ssh-ed25519 AAAA... you@host' >> /root/.ssh/authorized_keys && chmod 600 /root/.ssh/authorized_keys && sync
+dropbearkey -y -f /etc/dropbear/dropbear_ed25519_host_key | tail -1
 ```
 
-然后在电脑上运行：
+## 了解你的开发板
 
-```sh
-ssh root@esp32s31.local
-```
+在每种开发板上，你都可以使用：
 
-- 没有 mDNS 时使用地址：在控制台上用 `ip -4 addr show wlan0` 查看
-  （Function-CoreBoard-1 接网线时用 `eth0`）。
-- 要核对主机密钥，在控制台上运行
-  `dropbearkey -y -f /etc/dropbear/dropbear_ed25519_host_key | tail -1`。
-- 写入新的磁盘镜像或运行 `make sdroot` 后，开发板会生成新的主机密钥，且没有
-  `authorized_keys`。请重新添加密钥，并在电脑上运行
-  `ssh-keygen -R <address>`。
-- 自行构建时，将密钥放入 `local-overlay/root/.ssh/authorized_keys`。
+- **Wi-Fi**（`wlan0`）：加入 WPA2 和 WPA3 个人版网络，或启动 WPA2 接入点。Wi-Fi 企业版
+  （PEAP、TTLS、TLS）可用，但未测试。
+- **蓝牙**（`hci0`）：使用 BlueZ，把开发板用作 Home Assistant 的蓝牙代理，或通过蓝牙 LE
+  设置 Wi-Fi。
+- **网络工具：** SSH、使用 `curl` 的 HTTPS、带 NAT 的防火墙（`nft`）和 WireGuard（`wg`）。
+  开发板在局域网中的名称是 `esp32s31.local`。
+- **引脚：** 用 libgpiod 读取、设置和监视 GPIO 引脚，或像在 Raspberry Pi 上一样使用
+  `pinctrl`。
+- **崩溃日志：** 崩溃或挂起后，开发板会重启并保存日志。
 
-## 各开发板
+### 内存
 
-所有开发板都有：
+内存取决于你的模组。Linux 把其中一部分压缩后用作交换空间（zram）。
 
-- Wi-Fi（`wlan0`）：station 模式支持 WPA2 和 WPA3 个人版，接入点支持 WPA2
-  个人版和 DHCP。Wi-Fi 企业版（PEAP、TTLS、TLS）可用，但未测试。
-- 蓝牙（`hci0`）：BlueZ、Home Assistant 蓝牙代理（ESPHome API），
-  以及通过蓝牙 LE 设置 Wi-Fi（Improv）。
-- SSH（Dropbear，仅密钥）、`curl` HTTPS、带 NAT 的防火墙（`nft`）、
-  WireGuard（`wg`），以及局域网名称（`esp32s31.local`，mDNS）。
-- 带中断和消抖的 GPIO（libgpiod），以及与 Raspberry Pi 相同的 `pinctrl`。
-- 内核崩溃或系统挂起后重启，并保留上次启动的崩溃日志（pstore）。
+| 模组的 PSRAM | Linux 的内存 | zram 交换空间 |
+| --- | --- | --- |
+| 16 MB | 10 到 12 MiB | 6 MiB |
+| 32 MB | 约多 16 MiB | 16 MiB |
 
-内存取决于模组。16 MB PSRAM 时，Linux 有 10 到 12 MiB 内存和 6 MiB 的 zram
-交换空间。32 MB PSRAM 时，内存约多 16 MiB，zram 交换空间为 16 MiB。
+### Linux 在哪里
 
-根文件系统取决于开发板。“磁盘开发板”是 Linux 位于 microSD 卡或 U 盘上的开发板：
+有些开发板的 Linux 位于 Flash 中。其他开发板从 microSD 卡或 U 盘启动 Linux，本指南称它们为
+*磁盘开发板*。磁盘开发板的空间更大，因此有更多程序：
 
 | | 根文件系统在 Flash 中 | 磁盘开发板（microSD 卡或 U 盘） |
 | --- | --- | --- |
@@ -124,7 +193,10 @@ ssh root@esp32s31.local
 | `hostapd`、`wg-quick`、传统 BlueZ 工具（`hciconfig`、`hcitool`） | 否 | 是 |
 | Thread（IEEE 802.15.4）：用于 Matter 的 OpenThread 边界路由器，`ot-ctl`，或作为 Home Assistant 的射频 | 否 | 是 |
 
-Linux 使用的各开发板硬件：
+磁盘有三个分区：p1 是电脑可以读取的 FAT 分区（在开发板上是 `/mnt/sd` 或 `/mnt/usb`），p2 是
+Linux，p3 是交换空间。
+
+### 端口和引脚
 
 | 开发板 | 高速 USB | LED | I2C（`/dev/i2c-N`） | 其他 |
 | --- | --- | --- | --- | --- |
@@ -136,13 +208,13 @@ Linux 使用的各开发板硬件：
 | Waveshare Zero | 否 | RGB：GPIO60 | 关闭：GPIO0、GPIO1 | |
 | WeAct | 到电脑的以太网（`usb0`） | RGB：GPIO42 | 否 | microSD 卡 |
 
-Zero 的 USB-C 口是芯片的 USB Serial/JTAG，不能用于以太网。
-高速 USB 只引出到板上的两个测试焊盘。
+Waveshare Zero 的 USB-C 口只用于终端和烧录工具。它不能用于以太网，因为高速 USB 只引出到两个
+测试焊盘。
 
 ## 程序
 
-各开发板共用四个根文件系统：`flash` 用于 Linux 位于 Flash 中的开发板，`sd`
-用于 WeAct，`panel` 用于带 LCD 的开发板，`usb` 用于 Function-CoreBoard-1。
+各开发板共用四个 Linux 镜像：`flash` 用于 Linux 位于 Flash 中的开发板，`sd` 用于 WeAct，
+`panel` 用于带 LCD 的开发板，`usb` 用于 Function-CoreBoard-1。
 
 | 根文件系统 | 软件包 |
 | --- | --- |
@@ -152,93 +224,152 @@ Zero 的 USB-C 口是芯片的 USB Serial/JTAG，不能用于以太网。
 | `usb` 另有 | `ethtool` |
 | `panel` 另有 | `gpm`、`irssi`、`evtest` |
 
-`/etc/motd` 列出入门命令。`/usr/share/examples` 中有示例脚本。
+要查看可以先试用的命令，请运行 `cat /etc/motd`。`/usr/share/examples` 中有示例脚本。
 
-## 功能说明
+## 操作方法
 
-### 蓝牙
+### 使用蓝牙
 
-运行 `bluetoothctl`，然后 `scan le`、`scan bredr` 或 `devices`。
-`/usr/share/examples/ble-scan.sh 10` 扫描 10 秒。
-
-`ble-ha`（`/etc/default/ble-ha`）为 Home Assistant 提供蓝牙 LE。它不能与
-`bluetoothd` 同时运行，因此 `ble-ha` 运行时 `bluetoothctl` 不能使用。
-它有两个用途：
-
-- **蓝牙代理。** `/usr/share/examples/ha-bluetooth.sh HA_ADDRESS` 启动代理，
-  之后每次开机也会启动，通过 TCP 端口 6053 上的 ESPHome API 工作。
-  `ha-bluetooth.sh off` 结束代理。该 API 没有加密：防火墙只接受来自
-  `BT_PROXY_ALLOW` 中主机的连接。代理只提供广播数据：Home Assistant
-  不能通过它连接设备。已用 Home Assistant 2026.12.3 测试。
-- **设置 Wi-Fi（Improv Wi-Fi）。** 当开发板没有 Wi-Fi 网络也没有默认路由时，
-  范围内的任何设备都可以通过蓝牙 LE 为它设置网络。只有在 30 秒内获得地址时，
-  开发板才会保留该网络。`IMPROV=no` 关闭此功能。
-
-### Thread
-
-仅限磁盘开发板。
-
-| 命令 | 用途 |
-| --- | --- |
-| `thread-start [eth0]` | 在 `wlan0` 或 `eth0` 上启动边界路由器 |
-| `thread-start stop` | 将其停止 |
-| `ot-ctl state` | 显示状态 |
-| `ot-ctl dataset active -x` | 打印数据集 |
-
-组建网络：
+要查看周围的设备，请扫描 10 秒：
 
 ```sh
-ot-ctl dataset init new
-ot-ctl dataset commit active
-ot-ctl ifconfig up
-ot-ctl thread start
+/usr/share/examples/ble-scan.sh 10
 ```
 
-Thread 设备通过 NAT64（192.168.255.0/24）访问 IPv4 主机。
-`/usr/share/examples/thread-hub.sh` 组建网络，并将 UDP 4242 端口收到的
-每个数据报记录到磁盘 p1 上。
+要进行更多操作，请运行 `bluetoothctl`。然后输入 `scan le` 查找蓝牙 LE 设备，输入 `scan bredr`
+查找传统蓝牙设备，或输入 `devices` 查看列表。
 
-把数据集交给设备的方法：
+### 为 Home Assistant 添加蓝牙
 
-- chip-tool：`chip-tool pairing code-thread 1 hex:DATASET SETUPCODE`。
-  在 Linux PC 上，
-  `sysctl -w net.ipv6.conf.IFACE.accept_ra_rt_info_max_plen=64` 提供到
-  Mesh 网络的路由。
-- 手机应用：`thread-share [MINUTES]` 打印一个临时密钥，有效 1 到 10 分钟
-  （默认 2 分钟）。`thread-share stop` 结束该密钥。
-- 不使用 Matter 的 Thread 设备：`ot-ctl commissioner start`，然后
+开发板可以用作蓝牙代理，这样 Home Assistant 也能收到开发板附近蓝牙 LE 设备的数据。请把
+`HA_ADDRESS` 换成你的 Home Assistant 的地址：
+
+```sh
+/usr/share/examples/ha-bluetooth.sh HA_ADDRESS
+```
+
+Home Assistant 会把开发板识别为 ESPHome 设备。如果没有找到，请添加 ESPHome 集成，并填写开发板
+的地址和端口 6053。代理在每次开机时也会启动。要关闭它，请运行
+`/usr/share/examples/ha-bluetooth.sh off`。
+
+- Home Assistant 能收到设备广播的数据，但不能连接这些设备。
+- 该连接没有加密。防火墙只接受 `/etc/default/ble-ha` 的 `BT_PROXY_ALLOW` 中的地址。
+- 代理运行时，`bluetoothctl` 不能使用。
+
+已用 Home Assistant 2026.12.3 测试。
+
+### 通过蓝牙设置 Wi-Fi
+
+新的开发板没有网络。你可以用支持 Improv Wi-Fi 的应用或网页，通过蓝牙 LE 为它设置网络。如果
+开发板在 30 秒内获得地址，就会保留该网络。
+
+只有当开发板没有 Wi-Fi 网络，也没有其他连接时，此功能才会打开。在此期间，范围内的任何人都可以
+为开发板设置网络。要关闭此功能，请在 `/etc/default/ble-ha` 中设置 `IMPROV=no`。
+
+### 设置 Thread 网络
+
+*仅限磁盘开发板。*
+
+开发板可以用作 Thread 边界路由器，把 Matter 传感器等 Thread 设备连接到你的网络。
+
+1. 启动边界路由器：
+
+   ```sh
+   thread-start
+   ```
+
+2. 创建新的 Thread 网络：
+
+   ```sh
+   ot-ctl dataset init new
+   ot-ctl dataset commit active
+   ot-ctl ifconfig up
+   ot-ctl thread start
+   ```
+
+3. 检查状态：
+
+   ```sh
+   ot-ctl state
+   ```
+
+看到 `leader` 时，网络就准备好了。
+
+边界路由器使用 Wi-Fi。要使用以太网，请运行 `thread-start eth0`。要停止它，请运行
+`thread-start stop`。Thread 设备通过 NAT64（192.168.255.0/24）访问 IPv4 主机。
+
+#### 把设备加入 Thread 网络
+
+新设备需要*数据集*，即 Thread 网络的名称和密钥。请选择适合你的设备的方法：
+
+- **使用手机应用：** 运行 `thread-share`，然后在应用中输入显示的密钥。密钥在 2 分钟内有效。
+  如果需要更长时间，请加上 1 到 10 分钟，例如 `thread-share 5`。要提前结束，请运行
+  `thread-share stop`。
+- **使用 chip-tool：** 在开发板上运行 `ot-ctl dataset active -x` 查看数据集，然后运行
+  `chip-tool pairing code-thread 1 hex:DATASET SETUPCODE`。在 Linux 电脑上，还要运行
+  `sysctl -w net.ipv6.conf.IFACE.accept_ra_rt_info_max_plen=64`，让电脑能找到 Thread 网络。
+- **不使用 Matter：** 运行 `ot-ctl commissioner start`，然后运行
   `ot-ctl commissioner joiner add * PSKD`。
 
-**作为 Home Assistant 的射频。** `/usr/share/examples/ha-thread.sh HA_ADDRESS`
-通过 TCP 端口 6638 将射频交给 Home Assistant（`/etc/default/thread` 中的
-`THREAD_MODE=relay` 和 `RELAY_ALLOW`）。`ha-thread.sh off` 结束中继。
+#### 记录 Thread 传感器的数据
 
-- 该端口可以完全控制射频：防火墙只接受来自 `RELAY_ALLOW` 的连接。重新加载
-  防火墙后，请运行 `thread-start stop` 和 `thread-start`。
-- 已通过 Wi-Fi 测试：使用 OpenThread Docker 镜像（另装 `socat`）中的
-  `otbr-agent`，并在 Home Assistant 2026.12.3 中通过 `otbr-agent` 的 REST API
-  使用 OpenThread Border Router 集成。镜像的设置：
+`/usr/share/examples/thread-hub.sh` 会创建 Thread 网络，并把 4242 端口上的每条 UDP 消息写入
+磁盘 p1 上的文件。要停止它，请按 Ctrl-C。
 
-  ```text
-  OT_RCP_DEVICE=spinel+hdlc+forkpty:///usr/bin/socat?forkpty-arg=-,raw,echo=0&forkpty-arg=tcp:BOARD_ADDRESS:6638
-  ```
+### 把 Thread 射频交给 Home Assistant
 
-- 尚未测试：Home Assistant OS 的 OpenThread Border Router 应用（一个占位设备，
-  并将 `network_device` 设为 `BOARD_ADDRESS:6638`）。
+*仅限磁盘开发板。*
 
-### MQTT
+Home Assistant 可以通过网络使用开发板的 Thread 射频：
 
-仅限磁盘开发板。`mosquitto_pub` 和 `mosquitto_sub` 收发消息，支持 TLS
-（端口 8883；TLS 需要正确的时间）。`/etc/default/mqtt`（权限 600）包含代理
-服务器、用户名、密码、客户端 ID 和 CA 文件。
+```sh
+/usr/share/examples/ha-thread.sh HA_ADDRESS
+```
 
-- `/usr/share/examples/mqtt-report.sh` 向 Home Assistant 发送传感器数据。
-- `/usr/share/examples/mqtt-led.sh` 根据 `esp32s31/MQTT_ID/led` 上的 `R G B`
-  消息设置 LED。
+它在每次开机时也会启动。要关闭它，请运行 `/usr/share/examples/ha-thread.sh off`。
 
-这两个脚本已用 Home Assistant 2026.12.3 和 Mosquitto 2 测试。
+- Home Assistant 连接到 TCP 端口 6638。该端口可以完全控制射频，因此防火墙只接受
+  `/etc/default/thread` 的 `RELAY_ALLOW` 中的地址。
+- 如果你重新加载了防火墙，请先运行 `thread-start stop`，再运行 `thread-start`。
 
-### GPIO
+已通过 Wi-Fi，用 Home Assistant 2026.12.3 及其 OpenThread Border Router 集成测试。该集成使用
+`otbr-agent` 的 REST API，`otbr-agent` 来自另装了 `socat` 的 OpenThread Docker 镜像。镜像的
+设置如下：
+
+```text
+OT_RCP_DEVICE=spinel+hdlc+forkpty:///usr/bin/socat?forkpty-arg=-,raw,echo=0&forkpty-arg=tcp:BOARD_ADDRESS:6638
+```
+
+Home Assistant OS 的 OpenThread Border Router 应用尚未测试。它需要一个占位设备，并将
+`network_device` 设为 `BOARD_ADDRESS:6638`。
+
+### 收发 MQTT 消息
+
+*仅限磁盘开发板。*
+
+1. 打开 `/etc/default/mqtt`，设置代理服务器的地址、用户名和密码。
+2. 把运行时间、空闲内存和 Wi-Fi 信号发送到 Home Assistant：
+
+   ```sh
+   /usr/share/examples/mqtt-report.sh
+   ```
+
+3. 通过 MQTT 设置 LED。脚本运行时，开发板等待主题 `esp32s31/esp32s31/led` 上的消息，例如
+   `0 32 0`（红、绿、蓝）：
+
+   ```sh
+   /usr/share/examples/mqtt-led.sh
+   ```
+
+主题中的第二个 `esp32s31` 是 `MQTT_ID`。如果你有多块开发板，请为每块设置不同的 `MQTT_ID`。
+
+**如果代理服务器使用 TLS：** 设置 `MQTT_PORT=8883`，并把 `MQTT_CAFILE` 设为代理服务器的 CA
+文件。只有开发板的时间正确时，TLS 才能工作。
+
+在自己的脚本中，请使用 `mosquitto_pub` 和 `mosquitto_sub`。这些示例已用 Home Assistant
+2026.12.3 和 Mosquitto 2 测试。
+
+### 读取和设置引脚（GPIO）
 
 | 命令 | 用途 |
 | --- | --- |
@@ -250,9 +381,9 @@ Thread 设备通过 NAT64（192.168.255.0/24）访问 IPv4 主机。
 | `/usr/share/examples/gpio-watch.sh PIN [rising\|falling\|both]` | 打印每个边沿 |
 | `/usr/share/examples/button.sh PIN COMMAND` | 每次按下接到 GND 的按键时运行一条命令 |
 
-内核拒绝使用保留引脚。
+开发板自身需要的引脚不能使用，Linux 会拒绝。
 
-`pinctrl` 显示和设置引脚的功能、上下拉和电平：
+要查看或更改引脚的功能、上下拉电阻和电平，请使用 `pinctrl`：
 
 | 命令 | 用途 |
 | --- | --- |
@@ -262,7 +393,7 @@ Thread 设备通过 NAT64（192.168.255.0/24）访问 IPv4 主机。
 | `pinctrl set 47 op dh` | 设置引脚。它绕过内核驱动直接写寄存器：只用于调试 |
 | `pinctrl -h` | 帮助 |
 
-### I2C
+### 使用 I2C 设备
 
 | 命令 | 用途 |
 | --- | --- |
@@ -272,55 +403,100 @@ Thread 设备通过 NAT64（192.168.255.0/24）访问 IPv4 主机。
 
 只扫描你了解的总线，不要向开发板自带的器件写入。
 
-要启用关闭的总线，在 `boards/<board>.dts` 中将其设为 `status = "okay"`，运行
-`make firmware`，并加 4.7 kΩ 上拉电阻到 3V3。Function-CoreBoard-1 的排针 J2
-上也有这样的总线 `&i2c1`（SDA 在第 13 脚，SCL 在第 14 脚）。
+**如果总线是关闭的：** 请在自己的构建中打开它。
 
-### LED
+1. 在 `boards/<board>.dts` 中，为该总线设置 `status = "okay"`。
+2. 运行 `make firmware`，然后烧录开发板。
+3. 在两个引脚与 3V3 之间各接一个 4.7 kΩ 电阻。
 
-用于带 RGB LED 的开发板。`/usr/share/examples/led.sh R G B`（0 到 255）设置
-WS2812：它写入 `/sys/class/leds/rgb:status` 的 `multi_intensity` 和
-`brightness`。在 Korvo-1 上，也可用
-`micropython /usr/share/examples/led.py R G B`。
+Function-CoreBoard-1 还有第二条关闭的总线：排针 J2 上的 `&i2c1`，SDA 在第 13 脚，SCL 在第 14
+脚。
 
-要用 LED 显示状态，在 `/etc/default/led` 中设置 `LED_TRIGGER`（`heartbeat`、
-`timer`、`default-on`、带 `LED_NETDEV` 的 `netdev`、`panic`）和 `LED_COLOR`。
+### 设置 LED
 
-### 到电脑的以太网
+*仅限带 RGB LED 的开发板。*
 
-用于硬件表格中带 `usb0` 的开发板。把高速 USB 口（不是控制台所在的口）接到
-Linux 或 macOS 电脑。电脑得到地址 10.55.0.1，开发板为 `10.55.0.2`：
+在你设置之前，LED 保持熄灭。用三个 0 到 255 的数字设置颜色，依次为红、绿、蓝：
 
 ```sh
-ssh root@10.55.0.2
+/usr/share/examples/led.sh 0 32 0
 ```
 
-- FeatherS31 只有一个接口：上电后为高速 USB 口（粉色 LED 亮），按下 USB 按键后
-  变为控制台。
-- 每次启动的 MAC 地址都不同。
-- Windows 没有该设备（CDC ECM）的驱动。
+要依次显示红、绿、蓝，请不带数字运行该脚本。要关闭 LED，请使用 `0 0 0`。
 
-### 以太网适配器
+**用 LED 显示状态：** 在 `/etc/default/led` 中设置 `LED_TRIGGER` 和 `LED_COLOR`，然后重启
+开发板。
 
-用于带 LCD 的开发板。USB 以太网适配器（CDC ECM 或 NCM、ASIX
-AX88179、Realtek RTL8152 或 RTL8153）成为 `eth0` 并通过 DHCP 获取地址。
-`/usr/share/examples/report.sh URL` 通过 HTTPS 发送运行时间和空闲内存。
+| `LED_TRIGGER` | LED |
+| --- | --- |
+| `none` | 在你设置之前保持熄灭 |
+| `heartbeat` | 像心跳一样闪烁 |
+| `timer` | 闪烁 |
+| `default-on` | 常亮 |
+| `netdev` | 显示 `LED_NETDEV` 的连接和流量 |
+| `panic` | Linux 崩溃时变红 |
 
-### WireGuard
+在自己的程序中，可以通过 `/sys/class/leds/rgb:status` 使用 LED。先把颜色写入
+`multi_intensity`，再把 `255` 写入 `brightness`。Korvo-1 上还有一个 MicroPython 示例：
+`/usr/share/examples/led.py`。
 
-1. `/usr/share/examples/wg-setup.sh [PORT]` 生成密钥对和
-   `/etc/wireguard/wg0.conf`（权限 600），并打印公钥。
-2. 把对端的公钥、`Endpoint` 和 `AllowedIPs` 写入 `wg0.conf`（`wg setconf`
-   的格式：没有 `Address`、`DNS` 或 `MTU`）。
-3. 在 `/etc/default/wireguard` 中设置 `WG=yes`、`WG_ADDRESS`、`WG_ROUTES` 和
-   `WG_MTU`。
-4. 运行 `/etc/init.d/S42wireguard restart`。`wg show` 显示握手。
+### 通过 USB 把开发板连接到电脑
 
-CPU 限制吞吐量。
+*仅限[端口表](#端口和引脚)中带 `usb0` 的开发板。*
 
-### 防火墙
+一根 USB 线就能在开发板和电脑之间建立网络，不需要 Wi-Fi。
 
-`/etc/nftables.conf` 在启动时加载。防火墙丢弃并记录所有新连接，以下除外：
+1. 把开发板的高速 USB 口连接到 Linux 或 macOS 电脑。不要使用终端所在的端口。
+2. 在电脑上登录：
+
+   ```sh
+   ssh root@10.55.0.2
+   ```
+
+开发板的地址始终是 `10.55.0.2`，电脑的地址是 10.55.0.1。开发板上需要有[你的密钥](#ssh)。
+
+- FeatherS31 的两个端口共用一个接口。上电后，它是高速 USB 口，粉色 LED 亮起。按下 USB 按键后，
+  它变为终端所在的端口。
+- 每次启动时，MAC 地址都会改变。
+- Windows 没有这种连接（CDC ECM）的驱动。
+
+### 使用 USB 以太网适配器
+
+*仅限带 LCD 的开发板。*
+
+连接适配器即可。它会成为 `eth0`，开发板会自动获得地址。你可以使用 CDC ECM、CDC NCM、ASIX
+AX88179、Realtek RTL8152 或 RTL8153 适配器。
+
+### 把开发板的状态发送到服务器
+
+`/usr/share/examples/report.sh URL` 通过 HTTPS 把运行时间和空闲内存发送到你的服务器。
+
+### 设置 WireGuard
+
+1. 创建密钥。脚本会显示开发板的公钥，请把它添加到对端。
+
+   ```sh
+   /usr/share/examples/wg-setup.sh
+   ```
+
+2. 在 `/etc/wireguard/wg0.conf` 中，设置对端的 `PublicKey`、`Endpoint` 和 `AllowedIPs`。不要
+   在这里添加 `Address`、`DNS` 或 `MTU`。
+3. 在 `/etc/default/wireguard` 中，设置 `WG=yes` 和 `WG_ADDRESS`。如果要通过 WireGuard 访问更多
+   网络，请把它们加入 `WG_ROUTES`。
+4. 启动 WireGuard：
+
+   ```sh
+   /etc/init.d/S42wireguard restart
+   ```
+
+5. 运行 `wg show`。看到 `latest handshake` 时，连接就成功了。
+
+如果其他设备要连接到你的开发板，请为 `wg-setup.sh` 指定端口，例如 `wg-setup.sh 51820`。开发板
+的 CPU 会限制速度。
+
+### 在防火墙中打开端口
+
+防火墙会阻止并记录所有到开发板的新连接，以下除外：
 
 | 打开 | 时间 |
 | --- | --- |
@@ -331,29 +507,44 @@ CPU 限制吞吐量。
 | TCP 6053，面向 `BT_PROXY_ALLOW` | 蓝牙代理运行时 |
 | TCP 6638，面向 `RELAY_ALLOW` | Thread 中继运行时 |
 
-以下命令打开一个端口，直到下次重启。在该文件中加一行可永久保留。
+要打开一个端口（例如 8080）直到下次重启：
 
 ```sh
 nft insert rule inet filter input tcp dport 8080 accept
 ```
 
-### 网页
+要让它一直打开，请在 `/etc/nftables.conf` 中添加规则。
 
-打开端口 8080，然后
-`httpd -p 8080 -h /usr/share/examples/www` 提供一个可设置引脚的网页，在
-磁盘开发板上还可设置 LED。网页没有密码：只在可信的网络中打开该端口。
+### 用网页设置引脚
 
-### 开机自启动
+1. [打开端口 8080](#在防火墙中打开端口)。
+2. 启动网页服务器：
 
-开发板运行磁盘 p1 上的 `autostart.sh`（microSD 卡为
-`/mnt/sd`，U 盘为 `/mnt/usb`），或
-`/root/autostart.sh`。输出保存在 `/tmp/autostart.log`。
-`/usr/share/examples/autostart.sh` 是模板。
-`scp file root@<address>:/mnt/sd/` 可将文件复制到 p1。
+   ```sh
+   httpd -p 8080 -h /usr/share/examples/www
+   ```
 
-### LCD
+3. 在浏览器中打开 `http://esp32s31.local:8080`。
 
-`/usr/share/examples/touch.sh` 打印触摸事件。LCD 上 tmux 的按键：
+在磁盘开发板上，你还可以设置 LED。网页没有密码，因此只在你信任的网络中打开该端口。
+
+### 开机时启动程序
+
+把命令保存为 `/root/autostart.sh`。开发板每次开机都会运行这个文件。示例见
+`/usr/share/examples/autostart.sh`。
+
+在磁盘开发板上，你也可以把 `autostart.sh` 保存到磁盘的 p1。此时，开发板使用这个文件，而不使用
+`/root` 中的文件。要通过网络复制它：
+
+```sh
+scp autostart.sh root@esp32s31.local:/mnt/sd/
+```
+
+在 Function-CoreBoard-1 上，请使用 `/mnt/usb/`。如果程序没有启动，请查看 `/tmp/autostart.log`。
+
+### 使用 LCD
+
+在 LCD 上登录后，你就进入了 `tmux`。可以使用以下按键：
 
 | 按键 | 用途 |
 | --- | --- |
@@ -363,47 +554,83 @@ nft insert rule inet filter input tcp dport 8080 accept
 | `Ctrl-b d` | 退出登录 |
 | `Alt-F2`、`Alt-F1` | 显示内核消息（`tty2`），以及返回 |
 
-### 恢复
+要测试触摸屏，请运行 `/usr/share/examples/touch.sh`，然后触摸 LCD。要停止，请按 Ctrl-C。
 
-- **重启。** 内核崩溃 10 秒后，或用户空间停止 60 秒后，开发板自动重启
-  （`/etc/init.d/S15watchdog stop` 将其关闭）。
-- **崩溃日志。** 崩溃或看门狗重启后，日志位于磁盘 p1 的 `crash/` 中（根文件系统
-  在 Flash 中时为 `/root/crash`）。如果开发板尚未保存日志，复位键和断电会清除它。
-- **SysRq** 可通过 `/proc/sysrq-trigger` 使用：`s` 同步，`u` 以只读方式重新
-  挂载，`b` 重启。
-- **出厂状态**，根文件系统在 Flash 中时：运行 `flash_erase /dev/mtd1 0 0`
-  再重启，可将根文件系统恢复为镜像状态。这会擦除你的文件。
+### 恢复开发板
 
-### 时间
+**如果 Linux 停止响应：** 请等待。内核崩溃 10 秒后，或所有程序挂起 60 秒后，开发板会重启。要关闭
+60 秒后的重启，请运行 `/etc/init.d/S15watchdog stop`。
 
-只有 Touch-LCD-4.3C 有 RTC。`ntpd` 使用 DHCP 提供的 NTP 服务器和
-`/etc/default/ntp` 中的 `NTP_SERVERS`（`pool.ntp.org`）；`NTP=no` 将其
-关闭。时钟为 UTC。用 `/etc/default/tz` 中的 POSIX 字符串设置本地时区，
-例如 `TZ="CST-8"`；在磁盘开发板上也可以用
-`ln -sf /usr/share/zoneinfo/Asia/Shanghai /etc/localtime`。
+**要查明崩溃的原因：** 请查看磁盘 p1 上 `crash/` 中的日志。如果 Linux 位于 Flash 中，日志在
+`/root/crash`。在开发板重启之前，不要按复位键，也不要断电，否则日志会丢失。
+
+**如果开发板几乎没有响应，要重启它：** 请输入以下命令。它们会保存数据、保护磁盘并重启开发板：
+
+```sh
+echo s > /proc/sysrq-trigger
+echo u > /proc/sysrq-trigger
+echo b > /proc/sysrq-trigger
+```
+
+**要擦除全部内容并重新开始：** 如果 Linux 位于 Flash 中，请运行以下命令。这会擦除你的所有文件和
+设置：
+
+```sh
+flash_erase /dev/mtd1 0 0
+reboot
+```
+
+在磁盘开发板上，请重新写入磁盘镜像。
+
+### 设置时间
+
+连接到网络时，开发板会从互联网获取时间。时钟使用 UTC。
+
+要使用本地时间，请在 `/etc/default/tz` 中设置 `TZ`。以下是中国的示例：
+
+```sh
+TZ="CST-8"
+```
+
+在磁盘开发板上，你也可以使用城市名称：
+
+```sh
+ln -sf /usr/share/zoneinfo/Asia/Shanghai /etc/localtime
+```
+
+开发板先询问你的网络提供的时间服务器，再询问 `/etc/default/ntp` 中的 `NTP_SERVERS`
+（`pool.ntp.org`）。要关闭此功能，请设置 `NTP=no`。只有 Touch-LCD-4.3C 有在开发板断电时仍能
+运行的时钟（RTC）。
 
 ## 限制
 
-- 磁盘开发板没有根磁盘时无法启动，内核会一直等待磁盘。
-- `/etc/os-release` 中的 `IMAGE_VERSION` 是根文件系统的版本。引导程序在启动日志
-  开头以 `App version` 打印 flash 镜像的版本。在磁盘开发板上，二者分别更新：
-  flash 镜像和磁盘须来自同一发布版本。在带 LCD 的开发板上，内核还从 microSD 卡加载其
-  模块。
-- `flash.bin` 和 `make flash` 不写入 `data` 分区，因此根文件系统在 Flash 中时，
-  更新后你的文件保留。
-- `poweroff` 使芯片进入 Deep-sleep 模式，只有复位键能再次启动它。
-- 无线固件发生致命错误时会重启整个芯片，Linux 也随之重启且不执行 sync，与断电
-  相同：尚未写入 flash 或磁盘的数据会丢失。
-- Linux 以单处理器模式运行。不使用 FPU（只有 F，没有 D），因此用户空间使用
-  软浮点。
-- 使用 WPA3-SAE 时，第一次连接可能失败，`wpa_supplicant` 会自动重试。
-- 接入点请使用 WPA2（`ap.sh`）。接入点上的 WPA3（SAE）和受保护管理帧
-  （PMF）暂时还不能正常工作。station 模式不受影响。
-- `hcitool lescan` 无法使用。请使用 `bluetoothctl` 和 `scan le`。
+### 启动和电源
+
+- 磁盘开发板需要 microSD 卡或 U 盘才能启动。没有它，Linux 会一直等待。
+- 运行 `poweroff` 后，只有复位键能再次启动开发板。
+- 请使用功率足够的电源。使用电脑的 USB 口供电时，Korvo-1 有时会在负载下重启。
+- 如果无线固件发生致命错误，整块开发板会重启，与断电相同。尚未保存的数据可能会丢失。
+
+### 更新
+
+- 在磁盘开发板上，请始终写入同一发布版本的 `flash.bin` 和磁盘镜像。在带 LCD 的开发板上，内核
+  还会从卡中加载自己的一部分。
+- 如果 Linux 位于 Flash 中，更新后你的文件会保留。
+- 要查看磁盘上 Linux 的版本，请查看 `/etc/os-release` 中的 `IMAGE_VERSION`。要查看 Flash 镜像
+  的版本，请在启动日志的开头查找 `App version`。
+
+### Wi-Fi 和蓝牙
+
+- 在 WPA3 网络中，第一次连接可能会失败。开发板会自动重试。
+- 用作接入点时，开发板只支持 WPA2。WPA3（SAE）和受保护的管理帧在这里还不能正常工作。
+- `hcitool lescan` 不能使用。请使用 `bluetoothctl` 和 `scan le`。
+
+### 面向开发者
+
+- Linux 只使用两个核中的一个。它不使用 FPU，因为 FPU 不支持双精度（只有 F，没有 D），所以程序
+  使用软浮点。
+- 为了节省内存，内核没有 kallsyms、debugfs、ftrace、perf events、`/proc/config.gz`、core dump
+  和 `/dev/mem`。内核 oops 只显示地址，不显示函数名。
+- 在带 LCD 的开发板上，你可以加载内核模块，但不能卸载它们。内核只导出其自身模块使用的符号
+  （`TRIM_UNUSED_KSYMS`）。需要其他符号的外部模块无法加载。
 - 没有音频和摄像头驱动。
-- 内核没有 kallsyms、debugfs、ftrace、perf events、`/proc/config.gz`、
-  core dump 和 `/dev/mem`：它们占用 RAM。内核 oops 只显示地址，不显示函数名。
-  在带 LCD 的开发板上，模块可以加载但不能卸载（没有 `rmmod`），内核只导出其自身
-  模块使用的符号（`TRIM_UNUSED_KSYMS`）：需要其他符号的树外模块无法加载。
-- 请使用能提供足够电流的电源。在电脑的 USB 端口上，Korvo-1 在负载下出现过
-  一次欠压复位和一次电源毛刺复位。
